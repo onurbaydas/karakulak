@@ -8,7 +8,7 @@ use karakulak_browser::t;
 use leptos::prelude::*;
 use serde::Deserialize;
 
-use crate::run;
+use crate::{Battery, run};
 
 /// karakulak-install refuses smaller disks.
 const MIN_SIZE: f64 = 10e9;
@@ -90,6 +90,17 @@ pub fn Install() -> impl IntoView {
         },
         Duration::from_secs(2),
     );
+
+    // Copying takes minutes; an empty battery halfway leaves no working system.
+    let on_battery = RwSignal::new(false);
+    let (_, ignore_error) = signal(String::new());
+    let check_battery = move || {
+        run::<Battery>("battery", vec![], ignore_error, move |b| {
+            on_battery.set(b.is_some_and(|b| b.status.as_deref() == Some("Discharging")));
+        })
+    };
+    check_battery();
+    set_interval(check_battery, Duration::from_secs(10));
 
     let disk = RwSignal::new(String::new());
     let full_name = RwSignal::new(String::new());
@@ -221,6 +232,9 @@ pub fn Install() -> impl IntoView {
                     }}
                     <input type="checkbox" bind:checked=erase />
                 </label>
+                <Show when=move || on_battery.get()>
+                    <p class="hint">{t("Kurmadan önce şarj aletini tak.", "Plug in the charger before installing.")}</p>
+                </Show>
                 <p class="hint">{move || problem().unwrap_or("")}</p>
                 <button class="danger" disabled=move || problem().is_some() on:click=start>
                     {t("Kur", "Install")}
@@ -270,7 +284,17 @@ pub fn Install() -> impl IntoView {
                     Some(s) if s.state == "done" => finished(),
                     Some(s) => {
                         let message = format!("{}: {}", t("Kurulum olmadı", "The installation failed"), s.error.unwrap_or_default());
-                        view! { <p class="error">{message}</p> {form(i.disks)} }.into_any()
+                        view! {
+                            <p class="error">{message}</p>
+                            <p class="hint">
+                                {t("Kaydın tamamı için ", "For the full log, run ")}
+                                <a href="terminal.html">{t("Terminal", "Terminal")}</a>
+                                {t("'de şunu çalıştır: ", ": ")}
+                                <code>"journalctl -u karakulak-install"</code>
+                            </p>
+                            {form(i.disks)}
+                        }
+                        .into_any()
                     }
                     None => form(i.disks),
                 })
