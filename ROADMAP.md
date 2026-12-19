@@ -192,7 +192,8 @@ tuşlar, touchpad ve pil uyarısı çalışıyor.
   kalktı (ADR 0015)
 - [x] Güvenlik: bağımlılıklardaki bilinen açıklar kapatıldı (serde_json, url)
 - [ ] Gerçek donanımda test
-- [ ] İlk resmi sürüm ve duyuru
+- [x] İlk resmi sürüm (v1.0.0): ISO, OVA ve qcow2 GitHub'da
+- [ ] Duyuru
 
 ## v1.0 — Kalite: 50 madde
 

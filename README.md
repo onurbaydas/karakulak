@@ -21,7 +21,7 @@ extension.
 
 ## Status
 
-Version 0.9.7: everything for daily use is there. It boots, installs to disk
+Version 1.0.0: everything for daily use is there. It boots, installs to disk
 (BIOS and UEFI) and updates itself; every build is tested in a virtual machine.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 

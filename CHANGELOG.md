@@ -3,7 +3,7 @@
 What changed in each version, for people using Karakulak. The roadmap with
 what is still to come is in [ROADMAP.md](ROADMAP.md) (Turkish).
 
-## Unreleased
+## 1.0.0: First release
 
 - A new look for every page: light or dark (or as the system), an accent
   colour, icons instead of emoji, messages in the corner, larger text and
