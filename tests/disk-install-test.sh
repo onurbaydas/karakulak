@@ -8,9 +8,13 @@
 #   free     the free space next to an EFI partition and another system's,
 #            which must come out unchanged
 #   encrypt  the whole disk, encrypted; the password is typed while starting
+#   vm       the whole disk with user and password karakulak; once the
+#            installed system has started, scripts/build-vm-images.sh turns
+#            the disk as it was before that start into the VM images
+#            (VERSION names them, "dev" if unset)
 #
-# Usage: tests/disk-install-test.sh karakulak.iso [output-dir] [bios|uefi] [whole|free|encrypt]
-# Needs: qemu-system-x86_64, xorriso, socat, python3, sfdisk, mkfs.fat; for UEFI the
+# Usage: tests/disk-install-test.sh karakulak.iso [output-dir] [bios|uefi] [whole|free|encrypt|vm]
+# Needs: qemu-system-x86_64, xorriso, socat, python3, sfdisk, mkfs.fat (vm: qemu-img); for UEFI the
 # OVMF firmware (OVMF_CODE and OVMF_VARS set its files, Ubuntu's by default)
 set -e
 
@@ -48,6 +52,8 @@ if [ "$variant" = free ]; then
 	sfdisk -d "$work/disk.img" | grep '^/' >"$work/before.txt"
 elif [ "$variant" = encrypt ]; then
 	option=karakulak.install-test=encrypt
+elif [ "$variant" = vm ]; then
+	option=karakulak.install-test=vm
 fi
 
 kvm=""
@@ -101,6 +107,10 @@ if [ "$variant" = free ]; then
 	echo "The other partitions are unchanged"
 fi
 
+# The images are made from the disk before its first start, so every
+# copy starts fresh (its own machine id, the welcome page).
+[ "$variant" = vm ] && cp --sparse=always "$work/disk.img" "$work/image.img"
+
 # The installed system alone: no ISO, booting from the disk with GRUB.
 # shellcheck disable=SC2086
 # The network traffic is kept: the first packet comes from the installed
@@ -140,4 +150,8 @@ python3 "$(dirname "$0")/check_screen.py" "$work/installed.ppm" "$out/installed-
 if [ "$(stat -c %s "$work/net.pcap")" -le 24 ]; then
 	echo "The installed system did not start (no network traffic)"
 	exit 1
+fi
+
+if [ "$variant" = vm ]; then
+	"$(dirname "$0")/../scripts/build-vm-images.sh" "$work/image.img" "$out" "${VERSION:-dev}"
 fi

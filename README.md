@@ -47,6 +47,18 @@ are small, described and a good place to start.
 In a virtual machine, choose the virtio display adapter, and a q35 machine
 for UEFI.
 
+## Ready virtual machines
+
+Each release also comes as a ready virtual machine, installed and tested:
+
+- `karakulak-<version>-amd64.ova`: VirtualBox and VMware, File → Import.
+  In VirtualBox keep the VMSVGA display adapter.
+- `karakulak-<version>-amd64.qcow2`: QEMU/KVM, virt-manager, GNOME Boxes,
+  Proxmox. Pick the virtio display adapter.
+
+The user and password are `karakulak`; at the first start the welcome page
+asks you to choose your own password.
+
 ## What's in it
 
 - Debian (trixie) based ISO: install to disk, or try it live first

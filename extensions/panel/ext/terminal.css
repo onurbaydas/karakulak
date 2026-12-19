@@ -1,11 +1,62 @@
+/* Terminal. Follows the theme (theme.css); the 16 basic colours too. */
+
 :root {
-  --bg: #151310;
-  --fg: #eee8df;
+  --ansi-0: #1d1a16;
+  --ansi-1: #b3261e;
+  --ansi-2: #3d7a24;
+  --ansi-3: #8f6512;
+  --ansi-4: #2f5f9e;
+  --ansi-5: #85409a;
+  --ansi-6: #247a76;
+  --ansi-7: #6b645b;
+  --ansi-8: #8a8278;
+  --ansi-9: #cc3e28;
+  --ansi-10: #4f9230;
+  --ansi-11: #a8781a;
+  --ansi-12: #3f74b4;
+  --ansi-13: #a35bb1;
+  --ansi-14: #2f948f;
+  --ansi-15: #1d1a16;
 }
 
-body {
-  margin: 0;
-  background: var(--bg);
+:root[data-theme="dark"] {
+  --ansi-0: #1d1a16;
+  --ansi-1: #cc3e28;
+  --ansi-2: #5f9e3a;
+  --ansi-3: #d7a032;
+  --ansi-4: #3f74b4;
+  --ansi-5: #a35bb1;
+  --ansi-6: #3a9e9a;
+  --ansi-7: #d8d2c8;
+  --ansi-8: #6b645b;
+  --ansi-9: #f2766b;
+  --ansi-10: #8cc66a;
+  --ansi-11: #f0c35a;
+  --ansi-12: #6fa0e0;
+  --ansi-13: #c98bd6;
+  --ansi-14: #6cc9c4;
+  --ansi-15: #fbf8f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ansi-0: #1d1a16;
+    --ansi-1: #cc3e28;
+    --ansi-2: #5f9e3a;
+    --ansi-3: #d7a032;
+    --ansi-4: #3f74b4;
+    --ansi-5: #a35bb1;
+    --ansi-6: #3a9e9a;
+    --ansi-7: #d8d2c8;
+    --ansi-8: #6b645b;
+    --ansi-9: #f2766b;
+    --ansi-10: #8cc66a;
+    --ansi-11: #f0c35a;
+    --ansi-12: #6fa0e0;
+    --ansi-13: #c98bd6;
+    --ansi-14: #6cc9c4;
+    --ansi-15: #fbf8f2;
+  }
 }
 
 .terminal {
@@ -20,9 +71,15 @@ body {
 
 .ended {
   position: fixed;
-  bottom: 0;
+  right: 1rem;
+  bottom: 1rem;
   margin: 0;
-  padding: 0.5rem 1rem;
-  color: #f2766b;
-  font: 14px system-ui, sans-serif;
+  padding: 0.6rem 1rem;
+  color: var(--fg);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow-pop);
+  font: 0.9rem system-ui, sans-serif;
 }

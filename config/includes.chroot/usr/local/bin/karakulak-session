@@ -70,12 +70,14 @@ if grep -qw karakulak.tour /proc/cmdline; then
 	karakulak-tour "$PROFILE" "$PANEL_UUID" &
 fi
 # The install test installs to the first virtual disk, as the install page would:
-# karakulak.install-test=free into its free space, =encrypt encrypted.
+# karakulak.install-test=free into its free space, =encrypt encrypted; =vm
+# makes the virtual machine images (user and password karakulak, to be changed).
 if grep -qw karakulak.install-test /proc/cmdline; then
-	free=false encrypt=false
+	free=false encrypt=false user=deneme vm=false
 	grep -qw karakulak.install-test=free /proc/cmdline && free=true
 	grep -qw karakulak.install-test=encrypt /proc/cmdline && encrypt=true
-	echo "{\"disk\": \"vda\", \"user\": \"deneme\", \"fullname\": \"Deneme\", \"password\": \"deneme\", \"hostname\": \"deneme\", \"free_space\": $free, \"encrypt\": $encrypt}" |
+	grep -qw karakulak.install-test=vm /proc/cmdline && user=karakulak vm=true
+	echo "{\"disk\": \"vda\", \"user\": \"$user\", \"fullname\": \"Karakulak\", \"password\": \"$user\", \"hostname\": \"$user\", \"free_space\": $free, \"encrypt\": $encrypt, \"default_password\": $vm}" |
 		systemd-cat --identifier=karakulak-install-test karakulakd --install &
 fi
 # Logs go to the journal: journalctl -t karakulak-compositor

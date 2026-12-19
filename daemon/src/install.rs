@@ -113,6 +113,7 @@ pub fn start(msg: &Value) -> Result<Value, String> {
         "hostname": msg["hostname"],
         "free_space": msg["free_space"] == true,
         "encrypt": msg["encrypt"] == true,
+        "default_password": msg["default_password"] == true,
         "groups": groups,
     });
     // The password is passed in a file only we (and root) can read.

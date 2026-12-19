@@ -47,6 +47,18 @@ etiketli işler küçük, ne yapılacağı yazılı ve başlamak için iyi bir y
 
 Sanal makinede ekran kartı olarak virtio'yu, UEFI için q35 makine tipini seç.
 
+## Hazır sanal makineler
+
+Her sürüm kurulmuş ve denenmiş bir sanal makine olarak da gelir:
+
+- `karakulak-<sürüm>-amd64.ova`: VirtualBox ve VMware, Dosya → İçe aktar.
+  VirtualBox'ta ekran kartı VMSVGA kalsın.
+- `karakulak-<sürüm>-amd64.qcow2`: QEMU/KVM, virt-manager, GNOME Kutular,
+  Proxmox. Ekran kartı olarak virtio'yu seç.
+
+Kullanıcı adı ve şifre `karakulak`; ilk açılışta hoş geldin sayfası kendi
+şifreni seçmeni ister.
+
 ## İçinde neler var
 
 - Debian (trixie) tabanlı ISO: diske kurulur, istersen önce canlı denenir

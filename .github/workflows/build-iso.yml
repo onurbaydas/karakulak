@@ -246,11 +246,40 @@ jobs:
           name: boot-test
           path: boot-test
 
+  # Virtual machine images (qcow2, OVA) from a tested install: on version
+  # tags and when started by hand, not on every push (about 20 minutes).
+  vm:
+    needs: iso
+    if: ${{ !cancelled() && needs.iso.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: karakulak-iso
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso socat
+          sudo chmod 666 /dev/kvm || true
+      - name: Install and build the images
+        run: |
+          version="${GITHUB_REF_NAME}"
+          case "$version" in v*) ;; *) version="dev-${GITHUB_SHA::7}" ;; esac
+          VERSION="$version" tests/disk-install-test.sh *.iso vm-images bios vm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: karakulak-vm
+          path: |
+            vm-images/*.qcow2
+            vm-images/*.ova
+          compression-level: 0
+
   # On a version tag: the APT repository on GitHub Pages and a GitHub release
   # with the ISO, its checksums and their signature.
   publish:
-    needs: [deb, iso, boot]
-    if: ${{ startsWith(github.ref, 'refs/tags/v') && needs.boot.result == 'success' }}
+    needs: [deb, iso, boot, vm]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && needs.boot.result == 'success' && needs.vm.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -264,6 +293,10 @@ jobs:
         with:
           name: karakulak-iso
           path: iso
+      - uses: actions/download-artifact@v8
+        with:
+          name: karakulak-vm
+          path: vm
       - name: Signing key
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
@@ -292,7 +325,8 @@ jobs:
         run: |
           tag="${GITHUB_REF#refs/tags/}"
           mv iso/*.iso "karakulak-$tag-amd64.iso"
-          sha256sum "karakulak-$tag-amd64.iso" debs/*.deb | sed 's|debs/||' > SHA256SUMS
+          mv vm/*.qcow2 vm/*.ova .
+          sha256sum "karakulak-$tag-amd64.iso" ./*.qcow2 ./*.ova debs/*.deb | sed 's|debs/||; s|\./||' > SHA256SUMS
           gpg --batch --armor --detach-sign SHA256SUMS
           previous=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
           {
@@ -302,4 +336,4 @@ jobs:
             echo "Verify: \`gpg --verify SHA256SUMS.asc && sha256sum -c SHA256SUMS\` (key: karakulak-archive-key.asc)"
           } > notes.md
           gh release create "$tag" --title "Karakulak $tag" --notes-file notes.md \
-            "karakulak-$tag-amd64.iso" debs/*.deb SHA256SUMS SHA256SUMS.asc config/archives/karakulak-archive-key.asc
+            "karakulak-$tag-amd64.iso" ./*.qcow2 ./*.ova debs/*.deb SHA256SUMS SHA256SUMS.asc config/archives/karakulak-archive-key.asc

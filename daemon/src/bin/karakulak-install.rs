@@ -85,6 +85,9 @@ struct Request {
     groups: Vec<String>,
     free_space: bool,
     encrypt: bool,
+    /// The virtual machine images: the password is a known one, so the
+    /// welcome page asks for a new one (see daemon/src/account.rs).
+    default_password: bool,
 }
 
 fn valid_name(name: &str, max: usize) -> bool {
@@ -113,6 +116,7 @@ fn read_request(path: &str) -> Result<Request, String> {
             .collect(),
         free_space: value["free_space"] == true,
         encrypt: value["encrypt"] == true,
+        default_password: value["default_password"] == true,
     };
     if request.disk.is_empty() || !request.disk.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err("invalid disk".into());
@@ -466,6 +470,14 @@ fn configure(request: &Request, parts: &Partitions, root: &str) -> Result<(), St
     writeln!(chpasswd.stdin.take().unwrap(), "{}:{}", request.user, request.password).map_err(|e| e.to_string())?;
     if !chpasswd.wait().map_err(|e| e.to_string())?.success() {
         return Err("could not set the password".into());
+    }
+    if request.default_password {
+        let config = format!("/home/{}/.config", request.user);
+        for dir in [config.clone(), format!("{config}/karakulak")] {
+            in_target(&["install", "-d", "-o", &request.user, "-g", &request.user, &dir])?;
+        }
+        let marker = format!("{config}/karakulak/change-password");
+        in_target(&["install", "-o", &request.user, "-g", &request.user, "-m", "644", "/dev/null", &marker])?;
     }
 
     // Auto-login the new user instead of the live one; the lock screen asks

@@ -5,6 +5,29 @@ what is still to come is in [ROADMAP.md](ROADMAP.md) (Turkish).
 
 ## Unreleased
 
+- A new look for every page: light or dark (or as the system), an accent
+  colour, icons instead of emoji, messages in the corner, larger text and
+  less motion when wanted (Settings → Appearance, Accessibility).
+- Panel: quick switches for Wi-Fi, Bluetooth, Do not disturb and Night
+  light; a calendar under the clock; battery time left; signal and lock
+  icons on Wi-Fi networks, forget a network, show the Wi-Fi password; restart
+  and shut down ask first.
+- Files: icon and list views with thumbnails, a clickable path, sorting,
+  right click, drag and drop, keyboard shortcuts, the trash with restore and
+  empty; names in the page's language.
+- Task manager: Firefox is one row, system programs are listed apart,
+  search and sorting; force quit asks first.
+- Settings: a menu with search; new sections for appearance, mouse and
+  touchpad, account (change the password, also the disk's when it is
+  encrypted) and about this computer.
+- Welcome page step by step: keyboard, the internet, privacy level.
+- Lock screen: Caps Lock warning, battery, show the password.
+- Install page in three steps, with show password and a strength meter.
+- Help can be searched and lists the system requirements.
+- Notifications stay quiet under Do not disturb and open the right page.
+- Terminal colours follow the theme; the mouse wheel scrolls back.
+- Ready virtual machines: an OVA for VirtualBox and VMware and a qcow2 for
+  QEMU/KVM and Proxmox; the first start asks for your own password.
 - Install next to other systems: the install page can use a disk's free
   space and leaves its partitions alone; the boot menu then lists the other
   systems too.

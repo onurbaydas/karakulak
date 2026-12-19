@@ -419,6 +419,33 @@ pub fn Files() -> impl IntoView {
         load(current());
     };
 
+    // Small pictures of the images in the icon view, one request at a time.
+    let thumbs = RwSignal::new(std::collections::HashMap::<String, String>::new());
+    Effect::new(move || {
+        if view_mode.get() != View::Grid {
+            return;
+        }
+        let wanted: Vec<String> = listing
+            .get()
+            .map(|l| l.entries)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| !e.dir && is_image(&e.name))
+            .map(|e| e.path)
+            .filter(|p| !thumbs.with_untracked(|t| t.contains_key(p)))
+            .take(60)
+            .collect();
+        leptos::task::spawn_local(async move {
+            for path in wanted {
+                if let Ok(Some(t)) = crate::send::<Thumbnail>("files-thumbnail", &[("path", path.clone().into())]).await {
+                    thumbs.update(|m| {
+                        m.insert(path, t.url);
+                    });
+                }
+            }
+        });
+    });
+
     // A picture of the selected image.
     let preview = RwSignal::new(None::<String>);
     Effect::new(move || {
@@ -453,6 +480,35 @@ pub fn Files() -> impl IntoView {
             _ if in_trash.get_untracked() => false,
             ("Enter", false, false) => {
                 open_selected();
+                true
+            }
+            ("ArrowDown" | "ArrowUp" | "ArrowRight" | "ArrowLeft", false, false) => {
+                let key = ev.key();
+                let grid = view_mode.get_untracked() == View::Grid;
+                if !grid && (key == "ArrowRight" || key == "ArrowLeft") {
+                    return;
+                }
+                let list: Vec<String> = entries().into_iter().map(|e| e.path).collect();
+                if list.is_empty() {
+                    return;
+                }
+                let now = selected.get_untracked().last().and_then(|p| list.iter().position(|x| x == p));
+                let forward = key == "ArrowDown" || key == "ArrowRight";
+                let next = match now {
+                    None => 0,
+                    Some(i) if forward => (i + 1).min(list.len() - 1),
+                    Some(i) => i.saturating_sub(1),
+                };
+                selected.set(vec![list[next].clone()]);
+                // Keep the selection in sight.
+                set_timeout(
+                    || {
+                        if let Ok(Some(el)) = document().query_selector(".selected") {
+                            el.scroll_into_view_with_bool(false);
+                        }
+                    },
+                    std::time::Duration::from_millis(0),
+                );
                 true
             }
             ("F2", ..) => {
@@ -621,7 +677,14 @@ pub fn Files() -> impl IntoView {
                         on:dragleave=move |_| drop_target.set(None)
                         on:drop=move |ev| if dir { drop_on(p5.clone(), ev) }
                     >
-                        <span class="tile-icon" class:folder=dir>{icon(file_icon(&entry))}</span>
+                        {
+                            let thumb_path = entry.path.clone();
+                            let fallback = file_icon(&entry);
+                            move || match thumbs.with(|m| m.get(&thumb_path).cloned()) {
+                                Some(src) => view! { <img class="thumb" src=src alt="" /> }.into_any(),
+                                None => view! { <span class="tile-icon" class:folder=dir>{icon(fallback)}</span> }.into_any(),
+                            }
+                        }
                         <span class="tile-name">{entry.name.clone()}</span>
                     </button>
                 }

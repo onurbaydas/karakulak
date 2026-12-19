@@ -1066,6 +1066,15 @@ fn gb(bytes: u64) -> String {
 fn AboutSettings(on_error: WriteSignal<String>) -> impl IntoView {
     let about = RwSignal::new(None::<About>);
     run::<About>("about", vec![], on_error, move |a| about.set(a));
+    let updates = RwSignal::new(None::<Updates>);
+    run::<Updates>("updates", vec![], on_error, move |u| updates.set(u));
+    let update_text = move || match updates.get() {
+        Some(u) if u.state == "activating" => Some(t("Güncelleniyor…", "Updating…").to_string()),
+        Some(u) if u.state == "failed" => Some(t("Son güncelleme başarısız oldu", "The last update failed").to_string()),
+        Some(u) if u.pending == 0 => Some(t("Güncel", "Up to date").to_string()),
+        Some(u) => Some(if turkish() { format!("{} güncelleme bekliyor", u.pending) } else { format!("{} updates waiting", u.pending) }),
+        None => None,
+    };
     let copy = move |_| {
         let Some(a) = about.get_untracked() else { return };
         let text = [
@@ -1119,6 +1128,9 @@ fn AboutSettings(on_error: WriteSignal<String>) -> impl IntoView {
                             format!("{} of {} used", gb(d.used), gb(d.total))
                         }))}
                         {row("Firefox", a.firefox.clone())}
+                        {move || update_text().map(|text| view! {
+                            <tr><td>{t("Güncellemeler", "Updates")}</td><td><a href="#system">{text}</a></td></tr>
+                        })}
                         {row(t("Temel sistem", "Base system"), a.system.clone())}
                         {row(t("Çekirdek", "Kernel"), a.kernel.clone())}
                     </table>

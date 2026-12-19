@@ -54,9 +54,12 @@ fn fit() -> (u16, u16) {
     (((h / CELL_H).floor() as u16).max(2), ((w / CELL_W).floor() as u16).max(10))
 }
 
+/// The 16 basic colours come from terminal.css, which has a set for the
+/// light theme and one for the dark.
 const BASE16: [&str; 16] = [
-    "#1d1a16", "#cc3e28", "#5f9e3a", "#d7a032", "#3f74b4", "#a35bb1", "#3a9e9a", "#d8d2c8", "#6b645b", "#f2766b",
-    "#8cc66a", "#f0c35a", "#6fa0e0", "#c98bd6", "#6cc9c4", "#fbf8f2",
+    "var(--ansi-0)", "var(--ansi-1)", "var(--ansi-2)", "var(--ansi-3)", "var(--ansi-4)", "var(--ansi-5)",
+    "var(--ansi-6)", "var(--ansi-7)", "var(--ansi-8)", "var(--ansi-9)", "var(--ansi-10)", "var(--ansi-11)",
+    "var(--ansi-12)", "var(--ansi-13)", "var(--ansi-14)", "var(--ansi-15)",
 ];
 
 fn color(c: vt100::Color, fallback: &str) -> String {

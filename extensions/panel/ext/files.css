@@ -365,3 +365,11 @@ button.tile.selected {
     display: none;
   }
 }
+
+img.thumb {
+  width: 4.5rem;
+  height: 3.4rem;
+  object-fit: cover;
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow);
+}
