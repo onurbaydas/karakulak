@@ -26,19 +26,36 @@ fn status() -> Value {
 /// memory (zram) are left out.
 fn disks() -> Result<Vec<Value>, String> {
     let output = Command::new("lsblk")
-        .args(["-J", "-b", "-o", "NAME,TYPE,SIZE,MODEL,TRAN,MOUNTPOINTS"])
+        .args(["-J", "-b", "-o", "NAME,TYPE,SIZE,RO,MODEL,TRAN,MOUNTPOINTS"])
         .output()
         .map_err(|e| e.to_string())?;
     let tree: Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
+    Ok(installable(&tree))
+}
+
+/// The disks in `lsblk -J` output a system can go on: not zram, floppy,
+/// read-only, empty or in use.
+fn installable(tree: &Value) -> Vec<Value> {
     fn mounted(device: &Value) -> bool {
         device["mountpoints"].as_array().is_some_and(|m| m.iter().any(|p| !p.is_null()))
             || device["children"].as_array().is_some_and(|c| c.iter().any(mounted))
     }
-    Ok(tree["blockdevices"]
+    // Older lsblk gives "1"/"0" and sizes as strings.
+    let read_only = |d: &Value| d["ro"] == true || d["ro"] == "1";
+    let size = |d: &Value| d["size"].as_u64().or_else(|| d["size"].as_str()?.parse().ok()).unwrap_or(0);
+    tree["blockdevices"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|d| d["type"] == "disk" && !d["name"].as_str().unwrap_or("").starts_with("zram") && !mounted(d))
+        .filter(|d| {
+            let name = d["name"].as_str().unwrap_or("");
+            d["type"] == "disk"
+                && !name.starts_with("zram")
+                && !name.starts_with("fd")
+                && !read_only(d)
+                && size(d) > 0
+                && !mounted(d)
+        })
         .map(|d| {
             json!({
                 "name": d["name"],
@@ -47,7 +64,7 @@ fn disks() -> Result<Vec<Value>, String> {
                 "usb": d["tran"] == "usb",
             })
         })
-        .collect())
+        .collect()
 }
 
 /// `{"live", "disks": [{"name", "model", "size", "usb"}], "status"}`
@@ -122,5 +139,27 @@ pub fn from_command_line() -> i32 {
             Some("failed") => return 1,
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_disks_a_system_can_go_on() {
+        let tree = json!({"blockdevices": [
+            {"name": "fd0", "type": "disk", "size": 4096, "ro": false, "mountpoints": [null]},
+            {"name": "sr0", "type": "rom", "size": 2000000000u64, "ro": false, "mountpoints": ["/run/live/medium"]},
+            {"name": "zram0", "type": "disk", "size": 4000000000u64, "ro": false, "mountpoints": ["[SWAP]"]},
+            {"name": "sdb", "type": "disk", "size": 0, "ro": false, "tran": "usb", "mountpoints": [null]},
+            {"name": "sdc", "type": "disk", "size": "32000000000", "ro": "1", "mountpoints": [null]},
+            {"name": "sdd", "type": "disk", "size": 32000000000u64, "ro": false, "tran": "usb", "mountpoints": [null],
+             "children": [{"name": "sdd1", "type": "part", "mountpoints": ["/media/usb"]}]},
+            {"name": "vda", "type": "disk", "size": 21474836480u64, "ro": false, "model": " QEMU ", "mountpoints": [null]}
+        ]});
+        let names: Vec<_> = installable(&tree).iter().map(|d| d["name"].clone()).collect();
+        assert_eq!(names, vec![json!("vda")]);
+        assert_eq!(installable(&tree)[0]["model"], "QEMU");
     }
 }
