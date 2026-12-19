@@ -1,23 +1,23 @@
 Architectures: amd64
 Codename: trixie
 Components: main
-Date: Sat, 19 Dec 2026 17:15:04 +0000
+Date: Sat, 19 Dec 2026 19:29:41 +0000
 Label: Karakulak
 Origin: Karakulak
 Suite: trixie
 MD5Sum:
- 8631696c63666c98da54600c45989f08              142 Release
- 7c66f2d69a6a295c992b93e30d4f4277             2836 main/binary-amd64/Packages
- 1d77127e776560bcb7f646fd18e99664             1113 main/binary-amd64/Packages.gz
+ 992e82ba012247897c0a1c0ebfcf46b6              142 Release
+ 3d1ebf90f7f33d143694c77b69b6882a             4284 main/binary-amd64/Packages
+ 83d379d8f5172f79d4a4fa5617df602f             1316 main/binary-amd64/Packages.gz
 SHA1:
- a69d5b1a839ee8913119876c9ac2ff3fdcc4dd34              142 Release
- f1710f9c514e2b0005fffcd73191f1cb57352ef2             2836 main/binary-amd64/Packages
- a91c5c709eaba541828ce2969245f828191cd09b             1113 main/binary-amd64/Packages.gz
+ 972cac601257481bf766da36de6a83e1e9f14c5b              142 Release
+ dab8d65ebd8f4780e256344dbc542962d098607a             4284 main/binary-amd64/Packages
+ 8c2d1c63989da3b9bcac1aa660210b9a896007f1             1316 main/binary-amd64/Packages.gz
 SHA256:
- 0c392381df95a3049dab3cecbcd276b971f6392ecfccd24180664957eafd53bd              142 Release
- 524b8d7a0cfbd05fae8496cbd55743808edb5b547f0da7db009ccd6ab3f6d754             2836 main/binary-amd64/Packages
- 28514bb353428dc9c905f9a0769cd6eb173eedb6ad797dcf15b7f14db094b3e2             1113 main/binary-amd64/Packages.gz
+ fe7df1a4d022e4ca1cb5ba737b8838d5452b789d56a349af34bbdaed41590756              142 Release
+ fdd143a270a8fc033035a20a8e8f87397382b5842fb5b27ed6b63f6adc9709a2             4284 main/binary-amd64/Packages
+ 437304efb92f3f31f87bcb77b465f10241caefdc8855469e699dbf54cb54b779             1316 main/binary-amd64/Packages.gz
 SHA512:
- a0e1395c3d72a9ddf474fbe7a79b7ffa0ac5dbdcefa2ec13f158d708b3e1fe590c9021bd387678fc14ca7fb15ccfe143edddefa317b13f7df51457eda814719d              142 Release
- 42c684fcf9500e0727bfca2556b69eb7136d98623221b91204468e44759977cf8400837ea711983b2938c0e7934563675c6e3c3b33d1bcea48d422274f28d3d3             2836 main/binary-amd64/Packages
- f9da77861a32e44cf0db421764b608c44ceeebd8dd99d45003904696c48dfaae0fbeadf3ca94b7a25067c94887b9f3bab24689430625ee92a74ac10b87a0d37b             1113 main/binary-amd64/Packages.gz
+ ee0f316fb0b8ab3823a8809eae7e74423f1ddb8e401310c009a2244bf35176fb41d27d6ba29c4d711fbf0a035476b13db395ec71470e9612c7125f3bedf2658c              142 Release
+ 319e048e7bf82f957f9675ad3b5cc2f5ccb93d55f6a06235596a6e9e3473ba3c57dab59ab29d9bb55ab90334647362732b0b2267a19c28d074d467e16caa4bed             4284 main/binary-amd64/Packages
+ 3415be6b8e4c51b9fdcc4a6a227390aac770bbd525e054c58e4c4bde3eabd2885a2a58fbb08ac4a0adbe59406161a34a089c7ad598640fd7f8f716ee9304d8e3             1316 main/binary-amd64/Packages.gz

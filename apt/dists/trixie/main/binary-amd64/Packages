@@ -32,3 +32,20 @@ Homepage: https://github.com/onurbaydas/karakulak
 Description: Karakulak: the browser is the desktop
  Karakulak's compositor, system helper, Firefox extensions and settings.
 
+Package: karakulak
+Architecture: amd64
+Version: 1.0.1
+Priority: optional
+Section: x11
+Maintainer: Karakulak <onurbaydas@users.noreply.github.com>
+Depends: plymouth, plymouth-themes, firefox, libseat1, libinput10, libgbm1, libdisplay-info2, libxkbcommon0, libegl1, libgles2, dmz-cursor-theme, libpam-systemd, dbus-user-session, xdg-desktop-portal, xdg-desktop-portal-wlr, libgl1-mesa-dri, fonts-noto-core, fonts-noto-color-emoji, pipewire-audio, pulseaudio-utils, bluez, power-profiles-daemon, udisks2, pciutils, locales, unattended-upgrades, nftables, tor, firefox-l10n-tr, cups, cups-filters, ipp-usb, network-manager, wpasupplicant, ca-certificates, dosfstools, efibootmgr, grub2-common, grub-pc-bin, grub-efi-amd64-bin, grub-efi-amd64-signed, shim-signed, cryptsetup, cryptsetup-initramfs, console-setup, os-prober, polkitd, sudo, keyboard-configuration, iproute2, systemd-timesyncd, xdg-user-dirs, libavcodec61
+Filename: pool/main/karakulak_1.0.1_amd64.deb
+Size: 5265924
+MD5sum: 84f32a3fc90599941e2cd80406563d78
+SHA1: 4bb2fcc888cd5f4646e9971456ec10ca0eb04dae
+SHA256: bd164fb4dc116f72edca922d73decff724232b8fa5cea4bcbc089e82a2a7fd1f
+SHA512: 3f588327deae2a350b4c7e47e77c3160655312be755dc66af444f245096770080d1a8858bbe1370e7217ff98fb856553ac3e750a6dbedbce75ef3b2e2cf0abe5
+Homepage: https://github.com/onurbaydas/karakulak
+Description: Karakulak: the browser is the desktop
+ Karakulak's compositor, system helper, Firefox extensions and settings.
+
