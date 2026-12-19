@@ -329,7 +329,7 @@ pub fn Install() -> impl IntoView {
     };
 
     view! {
-        <main class="settings">
+        <main class="page">
             <h1>{t("Karakulak'ı kur", "Install Karakulak")}</h1>
             <p class="error" role="alert">{error}</p>
             {move || {

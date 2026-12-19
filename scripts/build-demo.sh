@@ -13,6 +13,6 @@ ext="$root/extensions/panel/ext"
 wasm-pack build "$root/extensions/panel" --target web --release --no-typescript --no-pack \
 	--out-dir "$out/pkg" -- --features demo
 rm -f "$out/pkg/.gitignore"
-cp "$ext"/*.html "$ext"/*.css "$ext/boot.js" "$ext/logo.svg" "$ext/icon.svg" "$out/"
+cp -r "$ext"/*.html "$ext"/*.css "$ext"/*.svg "$ext/boot.js" "$ext/favicons" "$out/"
 cp "$root/extensions/panel/demo/index.html" "$out/"
 echo "Built: $out"

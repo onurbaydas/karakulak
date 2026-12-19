@@ -11,6 +11,10 @@
       "browser.aboutwelcome.enabled": {
         "Value": false,
         "Status": "locked"
+      },
+      "browser.translations.automaticallyPopup": {
+        "Value": false,
+        "Status": "default"
       }
     },
     "ExtensionSettings": {

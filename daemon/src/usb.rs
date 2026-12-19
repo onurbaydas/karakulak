@@ -58,10 +58,10 @@ pub fn list() -> Result<Value, String> {
         }
         let label = prop::<String>(block, "IdLabel").filter(|l| !l.is_empty());
         let size = prop::<u64>(block, "Size").unwrap_or(0);
-        let name = label.unwrap_or_else(|| format!("USB bellek ({} GB)", size / 1_000_000_000));
+        // Without a label the page names it ("USB stick, 16 GB").
         disks.push(json!({
             "id": path.as_str(),
-            "name": name,
+            "name": label,
             "size": size,
             "mounted": mount_points(filesystem).into_iter().next(),
         }));

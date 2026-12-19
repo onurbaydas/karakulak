@@ -42,10 +42,18 @@ pub fn create() -> Result<Value, String> {
         log
     };
 
+    // The live system's installer, if it ran.
+    let install = run("journalctl", &["-u", "karakulak-install", "-n", "200", "--no-pager", "-o", "short-iso"]);
+    let install = if install.trim().is_empty() || install.contains("-- No entries --") {
+        String::new()
+    } else {
+        format!("\nInstaller log (last 200 lines):\n{install}\n")
+    };
+
     let text = format!(
         "Karakulak problem report\n\n\
          Karakulak: {karakulak}\nSystem: {os}\nKernel: {kernel}\nFirefox: {firefox}\nCPU: {cpu}\n{memory}\nGPU:\n{gpus}\n\n\
-         Compositor log (last 300 lines):\n{log}\n",
+         Compositor log (last 300 lines):\n{log}\n{install}",
         kernel = run("uname", &["-r"]),
         gpus = gpus.join("\n"),
     );

@@ -7,6 +7,8 @@
 //!   {"cmd": "screens"}                             -> [{"id", "name", "current", "scale", "modes"}]
 //!   {"cmd": "set-screen", "id", "width", "height", "refresh", "scale"} -> same list
 //!   {"cmd": "pointer-screen"}                      -> "id" of the screen under the pointer
+//!   {"cmd": "pointer"}                            -> {"speed", "natural", "tap"}
+//!   {"cmd": "set-pointer", "speed", "natural", "tap"} -> same
 //!   {"cmd": "lock"}
 //!   {"cmd": "unlock", "password": ..}              -> error if wrong
 
@@ -82,6 +84,12 @@ fn serve(state: &mut State, stream: UnixStream) -> std::io::Result<()> {
             json!({ "ok": true, "result": null })
         }
         Some("keyboard") => json!({ "ok": true, "result": state.layouts_json() }),
+        Some("pointer") => json!({ "ok": true, "result": crate::pointer::load().to_json() }),
+        Some("set-pointer") => {
+            let settings = crate::pointer::Settings::from_json(&request);
+            state.set_pointer(settings);
+            json!({ "ok": true, "result": settings.to_json() })
+        }
         Some("next-layout") => {
             state.next_layout();
             json!({ "ok": true, "result": state.layouts_json() })

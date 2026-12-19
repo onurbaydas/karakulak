@@ -90,3 +90,49 @@ pub fn turkish() -> bool {
 pub fn locale() -> &'static str {
     t("tr-TR", "en-GB")
 }
+
+fn document_element() -> JsValue {
+    get(&get(&js_sys::global(), "document"), "documentElement")
+}
+
+/// Marks the page with the language it is shown in, so Firefox neither
+/// offers to translate it nor reads it out in the wrong voice.
+pub fn set_page_language() {
+    let _ = Reflect::set(&document_element(), &"lang".into(), &t("tr", "en").into());
+}
+
+/// Sets (or with `None` removes) an attribute on `<html>`, e.g. data-theme.
+pub fn set_root_attribute(name: &str, value: Option<&str>) {
+    let root = document_element();
+    let (method, args): (&str, Array) = match value {
+        Some(v) => ("setAttribute", [JsValue::from(name), JsValue::from(v)].into_iter().collect()),
+        None => ("removeAttribute", [JsValue::from(name)].into_iter().collect()),
+    };
+    if let Ok(f) = get(&root, method).dyn_into::<Function>() {
+        let _ = f.apply(&root, &args);
+    }
+}
+
+fn local_storage() -> JsValue {
+    get(&js_sys::global(), "localStorage")
+}
+
+/// A preference kept in the extension's localStorage (read synchronously, so
+/// pages can apply it before they first draw).
+pub fn pref(key: &str) -> Option<String> {
+    let storage = local_storage();
+    let f: Function = get(&storage, "getItem").dyn_into().ok()?;
+    f.call1(&storage, &key.into()).ok()?.as_string()
+}
+
+/// Saves a preference; `None` removes it.
+pub fn set_pref(key: &str, value: Option<&str>) {
+    let storage = local_storage();
+    let result = match value {
+        Some(v) => get(&storage, "setItem")
+            .dyn_into::<Function>()
+            .map(|f| f.call2(&storage, &key.into(), &v.into())),
+        None => get(&storage, "removeItem").dyn_into::<Function>().map(|f| f.call1(&storage, &key.into())),
+    };
+    let _ = result;
+}

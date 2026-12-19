@@ -114,6 +114,8 @@ pub struct UdevData {
     cursor: Cursor,
     pointer_images: Vec<(xcursor::parser::Image, MemoryRenderBuffer)>,
     pointer_element: PointerElement,
+    /// Mice and touchpads, for applying changed pointer settings.
+    pub input_devices: Vec<smithay::reexports::input::Device>,
 }
 
 /// One GPU.
@@ -191,6 +193,7 @@ pub fn init_udev(event_loop: &mut EventLoop<State>, state: &mut State) -> Result
         cursor: Cursor::load(),
         pointer_images: Vec::new(),
         pointer_element: PointerElement::default(),
+        input_devices: Vec::new(),
     });
 
     let udev_backend = UdevBackend::new(&seat)?;
@@ -204,8 +207,13 @@ pub fn init_udev(event_loop: &mut EventLoop<State>, state: &mut State) -> Result
     event_loop
         .handle()
         .insert_source(LibinputInputBackend::new(libinput.clone()), |event, _, state| match event {
-            InputEvent::DeviceAdded { mut device } => configure_touchpad(&mut device),
-            InputEvent::DeviceRemoved { .. } => {}
+            InputEvent::DeviceAdded { mut device } => {
+                crate::pointer::apply(&mut device, crate::pointer::load());
+                state.udev.as_mut().unwrap().input_devices.push(device);
+            }
+            InputEvent::DeviceRemoved { device } => {
+                state.udev.as_mut().unwrap().input_devices.retain(|d| *d != device);
+            }
             event => state.process_input_event(event),
         })?;
 
@@ -849,12 +857,14 @@ fn same_mode(mode: &smithay::reexports::drm::control::Mode, wanted: crate::scree
     (wl.size.w, wl.size.h, wl.refresh) == wanted
 }
 
-/// Laptop touchpads: tap to click, natural scrolling, ignored while typing.
-fn configure_touchpad(device: &mut smithay::reexports::input::Device) {
-    if device.config_tap_finger_count() == 0 {
-        return;
+impl State {
+    /// Saves pointer settings and applies them to every mouse and touchpad.
+    pub fn set_pointer(&mut self, settings: crate::pointer::Settings) {
+        crate::pointer::save(settings);
+        if let Some(udev) = self.udev.as_mut() {
+            for device in &mut udev.input_devices {
+                crate::pointer::apply(device, settings);
+            }
+        }
     }
-    let _ = device.config_tap_set_enabled(true);
-    let _ = device.config_scroll_set_natural_scroll_enabled(true);
-    let _ = device.config_dwt_set_enabled(true);
 }

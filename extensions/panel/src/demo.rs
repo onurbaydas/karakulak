@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 
+use karakulak_browser::t;
 use serde_json::{Value, json};
 use wasm_bindgen::JsValue;
 
@@ -15,7 +16,7 @@ thread_local! {
         "brightness": 0.8,
         "profile": "balanced",
         "layout": 0,
-        "wifi": "Ev",
+        "wifi": t("Ev", "Home"),
         "bluetooth": true,
         "night": "off",
         "high_contrast": false,
@@ -26,6 +27,12 @@ thread_local! {
         "timezone": "Europe/Istanbul",
         "scale": 1.0,
         "install": null,
+        "wifi_on": true,
+        "pointer": { "speed": 0.0, "natural": true, "tap": true },
+        "trash": [
+            { "id": "1", "name": "eski-cv.pdf", "from": "/home/demo/Belgeler", "deleted": 1765000000 },
+            { "id": "2", "name": "deneme.txt", "from": "/home/demo", "deleted": 1765900000 },
+        ],
     }));
 }
 
@@ -65,7 +72,7 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
     let s = state();
     Ok(match cmd {
         "session" => json!({ "guest": false, "live": true }),
-        "battery" => json!({ "capacity": 76, "status": "Discharging" }),
+        "battery" => json!({ "capacity": 76, "status": "Discharging", "minutes": 254 }),
         "volume" => s["volume"].clone(),
         "set-volume" => {
             set("volume", json!({ "level": arg(args, "level"), "muted": false }));
@@ -80,7 +87,7 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
             if cmd == "set-brightness" {
                 set("brightness", arg(args, "level"));
             }
-            json!([{ "id": "eDP-1", "name": "Built-in screen", "level": state()["brightness"], "method": "backlight", "software": false }])
+            json!([{ "id": "eDP-1", "name": t("Dahili ekran", "Built-in screen"), "level": state()["brightness"], "method": "backlight", "software": false }])
         }
         "power-profile" | "set-power-profile" => {
             if cmd == "set-power-profile" {
@@ -94,47 +101,96 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
             }
             json!({ "layouts": ["tr", "us"], "current": state()["layout"] })
         }
-        "wifi-list" | "wifi-connect" => {
+        "wifi-radio" | "set-wifi-radio" => {
+            if cmd == "set-wifi-radio" {
+                set("wifi_on", arg(args, "on"));
+            }
+            json!({ "enabled": state()["wifi_on"] })
+        }
+        "wifi-list" | "wifi-connect" | "wifi-forget" => {
             if cmd == "wifi-connect" {
                 set("wifi", arg(args, "ssid"));
             }
+            if cmd == "wifi-forget" && s["wifi"] == arg(args, "ssid") {
+                set("wifi", Value::Null);
+            }
+            if !state()["wifi_on"].as_bool().unwrap_or(false) {
+                return Ok(json!([]));
+            }
             let active = state()["wifi"].clone();
-            let networks = [("Ev", 82, true), ("Kafe", 64, false), ("Komşu", 41, true), ("Ofis-5G", 30, true)];
+            let networks = [(t("Ev", "Home"), 82, true), (t("Kafe", "Cafe"), 64, false), (t("Komşu", "Neighbour"), 41, true), ("Office-5G", 30, true)];
             let list: Vec<Value> = networks
                 .iter()
                 .map(|(ssid, signal, secure)| {
-                    json!({ "ssid": ssid, "signal": signal, "secure": secure, "active": active == *ssid, "known": *ssid == "Ev" || active == *ssid })
+                    json!({ "ssid": ssid, "signal": signal, "secure": secure, "active": active == *ssid, "known": *ssid == t("Ev", "Home") || active == *ssid })
                 })
                 .collect();
             if cmd == "wifi-connect" { Value::Null } else { json!(list) }
         }
+        "pointer" | "set-pointer" => {
+            if cmd == "set-pointer" {
+                let mut p = s["pointer"].clone();
+                for key in ["speed", "natural", "tap"] {
+                    let value = arg(args, key);
+                    if !value.is_null() {
+                        p[key] = value;
+                    }
+                }
+                set("pointer", p);
+            }
+            state()["pointer"].clone()
+        }
+        "trash-list" => s["trash"].clone(),
+        "trash-restore" | "trash-empty" => {
+            set("trash", json!([]));
+            Value::Null
+        }
+        "account" => json!({ "encrypted": false }),
+        "change-password" => {
+            if arg(args, "old").as_str() != Some("karakulak") {
+                return Err("wrong password".into());
+            }
+            Value::Null
+        }
+        "about" => json!({
+            "version": "0.10.0",
+            "system": "Debian GNU/Linux 13 (trixie)",
+            "kernel": "6.12.48-amd64",
+            "computer": "ThinkPad T14 Gen 3",
+            "cpu": "AMD Ryzen 5 PRO 6650U",
+            "cores": 12,
+            "memory": 16_000_000_000u64,
+            "disk": { "used": 9_400_000_000u64, "total": 512_000_000_000u64 },
+            "firefox": "140.5.0esr",
+        }),
         "bluetooth" | "bluetooth-power" => {
             if cmd == "bluetooth-power" {
                 set("bluetooth", arg(args, "on"));
             }
             let powered = state()["bluetooth"].as_bool().unwrap_or(false);
             let devices = if powered {
-                json!([{ "path": "/demo/headphones", "name": "Kulaklık", "connected": true }])
+                json!([{ "path": "/demo/headphones", "name": t("Kulaklık", "Headphones"), "connected": true }])
             } else {
                 json!([])
             };
             json!({ "powered": powered, "devices": devices })
         }
-        "bluetooth-scan" => json!([{ "path": "/demo/speaker", "name": "Hoparlör" }]),
+        "bluetooth-scan" => json!([{ "path": "/demo/speaker", "name": t("Hoparlör", "Speaker") }]),
         "tasks" => {
             let processes = [
-                ("firefox-bin", 0.06, 498_000_000u64),
-                ("Web Content", 0.03, 212_000_000),
-                ("karakulak-compositor", 0.02, 96_000_000),
-                ("WebExtensions", 0.01, 178_000_000),
-                ("karakulakd", 0.0, 9_000_000),
-                ("pipewire", 0.0, 14_000_000),
-                ("NetworkManager", 0.0, 21_000_000),
+                ("Firefox", 0.1, 888_000_000u64, false),
+                ("ssh", 0.0, 7_000_000, false),
+                ("karakulak-compositor", 0.02, 96_000_000, true),
+                ("karakulakd", 0.0, 9_000_000, true),
+                ("pipewire", 0.0, 14_000_000, true),
+                ("NetworkManager", 0.0, 21_000_000, true),
             ];
             let list: Vec<Value> = processes
                 .iter()
                 .enumerate()
-                .map(|(i, (name, cpu, memory))| json!({ "pid": 1200 + i * 37, "name": name, "cpu": jitter(*cpu, 0.02), "memory": memory }))
+                .map(|(i, (name, cpu, memory, system))| {
+                    json!({ "pid": 1200 + i * 37, "name": name, "cpu": jitter(*cpu, 0.02), "memory": memory, "system": system })
+                })
                 .collect();
             json!({
                 "cpu": jitter(0.12, 0.06),
@@ -145,10 +201,10 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
         }
         "task-stop" => Value::Null,
         "files-places" => json!([
-            { "name": "Ev", "path": HOME },
-            { "name": "Belgeler", "path": format!("{HOME}/Belgeler") },
-            { "name": "Resimler", "path": format!("{HOME}/Resimler") },
-            { "name": "İndirilenler", "path": format!("{HOME}/İndirilenler") },
+            { "id": "home", "path": HOME },
+            { "id": "documents", "path": format!("{HOME}/Belgeler") },
+            { "id": "pictures", "path": format!("{HOME}/Resimler") },
+            { "id": "downloads", "path": format!("{HOME}/İndirilenler") },
         ]),
         "files-list" => files(arg(args, "path").as_str().unwrap_or(HOME)),
         "files-search" => {
@@ -163,10 +219,10 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
             listing["entries"] = json!(found);
             listing
         }
-        "usb-list" => json!([{ "id": "sdb1", "name": "USB bellek (16 GB)", "mounted": null }]),
+        "usb-list" => json!([{ "id": "sdb1", "name": null, "size": 16_000_000_000u64, "mounted": null }]),
         "usb-mount" => json!({ "path": "/media/demo/USB" }),
         "files-open" | "files-mkdir" | "files-rename" | "files-trash" | "usb-eject" => {
-            return Err("demo: dosyalar değiştirilemez".into());
+            return Err(t("Demoda dosyalar değiştirilemez.", "Files cannot be changed in the demo.").into());
         }
         "screens" | "set-screen" => {
             if cmd == "set-screen" {
@@ -174,13 +230,13 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
             }
             json!([{
                 "id": "eDP-1",
-                "name": "Built-in screen",
+                "name": t("Dahili ekran", "Built-in screen"),
                 "current": [1920, 1080, 60000],
                 "scale": state()["scale"],
                 "modes": [[1920, 1080, 60000], [1600, 900, 60000], [1280, 720, 60000]],
             }])
         }
-        "set-software-brightness" => json!([{ "id": "eDP-1", "name": "Built-in screen", "method": "backlight", "software": arg(args, "on") }]),
+        "set-software-brightness" => json!([{ "id": "eDP-1", "name": t("Dahili ekran", "Built-in screen"), "method": "backlight", "software": arg(args, "on") }]),
         "night-light" => {
             if let Some(mode) = arg(args, "mode").as_str() {
                 set("night", json!(mode));
@@ -224,8 +280,8 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
             json!({ "on": state()["tor"], "ready": state()["tor"] })
         }
         "sound-devices" | "set-mic-level" => json!({
-            "outputs": [{ "id": "1", "name": "Hoparlörler", "default": true, "level": s["volume"]["level"] }],
-            "inputs": [{ "id": "2", "name": "Dahili mikrofon", "default": true, "level": 0.7 }],
+            "outputs": [{ "id": "1", "name": t("Hoparlörler", "Speakers"), "default": true, "level": s["volume"]["level"] }],
+            "inputs": [{ "id": "2", "name": t("Dahili mikrofon", "Built-in microphone"), "default": true, "level": 0.7 }],
         }),
         "vpn-list" => json!([]),
         "backups" => json!([]),
@@ -239,7 +295,7 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
             install()
         }
         "lock" | "reboot" | "guest-start" | "guest-end" | "files-thumbnail" => {
-            return Err("demo: bu tarayıcıda çalışmaz".into());
+            return Err(t("Demoda bu çalışmaz.", "This does not work in the demo.").into());
         }
         _ => return Err(format!("demo: {cmd}")),
     })

@@ -108,6 +108,34 @@ pub fn list() -> Result<Value, String> {
     Ok(Value::Array(networks))
 }
 
+/// `{"enabled"}`: whether Wi-Fi is switched on; null without a Wi-Fi device.
+pub fn radio() -> Result<Value, String> {
+    let bus = Connection::system().map_err(err)?;
+    if wifi_device(&bus)?.is_none() {
+        return Ok(Value::Null);
+    }
+    let enabled: bool = proxy(&bus, NM_PATH, NM)?.get_property("WirelessEnabled").map_err(err)?;
+    Ok(json!({ "enabled": enabled }))
+}
+
+/// Switches Wi-Fi on or off (aeroplane mode for Wi-Fi).
+pub fn set_radio(on: bool) -> Result<Value, String> {
+    let bus = Connection::system().map_err(err)?;
+    proxy(&bus, NM_PATH, NM)?.set_property("WirelessEnabled", on).map_err(err)?;
+    Ok(json!({ "enabled": on }))
+}
+
+/// Forgets a saved network: it is no longer joined by itself.
+pub fn forget(ssid: &str) -> Result<Value, String> {
+    let bus = Connection::system().map_err(err)?;
+    if let Some(saved) = saved(&bus)?.remove(ssid) {
+        let _: () = proxy(&bus, saved.as_str(), CONNECTION)?
+            .call("Delete", &())
+            .map_err(err)?;
+    }
+    list()
+}
+
 /// Connects to `ssid`. Without a password a saved network reuses its saved
 /// settings. With a password the saved settings are replaced, so a wrong or
 /// missing password can be fixed by entering it again.

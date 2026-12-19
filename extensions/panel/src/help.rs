@@ -67,7 +67,7 @@ const TOPICS: [(&str, &str, &str, &str); 9] = [
 #[component]
 pub fn Help() -> impl IntoView {
     view! {
-        <main class="settings">
+        <main class="page">
             <h1>{t("Yardım", "Help")}</h1>
             {TOPICS.map(|(tr_title, en_title, tr_text, en_text)| {
                 view! {
@@ -105,7 +105,7 @@ pub fn ReportPage() -> impl IntoView {
         });
     };
     view! {
-        <main class="settings">
+        <main class="page">
             <h1>{t("Sorun bildir", "Report a problem")}</h1>
             <p>
                 {t(

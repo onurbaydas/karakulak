@@ -48,7 +48,7 @@ fn table(rows: &'static [(&'static str, &'static str, &'static str)]) -> impl In
 #[component]
 pub fn Shortcuts() -> impl IntoView {
     view! {
-        <main class="settings">
+        <main class="page">
             <h1>{t("Kısayollar", "Keyboard shortcuts")}</h1>
             <h2 class="group">"Karakulak"</h2>
             {table(&KARAKULAK)}

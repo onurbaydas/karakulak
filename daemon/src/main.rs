@@ -2,6 +2,7 @@
 //! back `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}`.
 //! Each message is a 4-byte native-endian length followed by JSON.
 
+mod account;
 mod audio;
 mod backup;
 mod bluetooth;
@@ -74,6 +75,7 @@ fn handle(msg: &Value) -> Result<Value, String> {
         "install-info" => install::info(),
         "install-start" => install::start(msg),
         "guest-start" | "guest-end" => forward(msg, arg("cmd")),
+        "pointer" | "set-pointer" => forward(msg, arg("cmd")),
         "ping" => Ok(json!("pong")),
         "battery" => Ok(battery()),
         cmd @ ("poweroff" | "reboot" | "suspend") => systemctl(cmd),
@@ -86,6 +88,9 @@ fn handle(msg: &Value) -> Result<Value, String> {
         "set-mic-level" => audio::set_input_level(msg["level"].as_f64().ok_or("missing level")?),
         "wifi-list" => wifi::list(),
         "wifi-connect" => wifi::connect(arg("ssid"), arg("password")),
+        "wifi-forget" => wifi::forget(arg("ssid")),
+        "wifi-radio" => wifi::radio(),
+        "set-wifi-radio" => wifi::set_radio(msg["on"].as_bool().unwrap_or(true)),
         "brightness" => brightness::get(),
         "set-brightness" => brightness::set(arg("id"), msg["level"].as_f64().ok_or("missing level")?),
         "bluetooth" => bluetooth::list(),
@@ -103,6 +108,12 @@ fn handle(msg: &Value) -> Result<Value, String> {
         "files-copy" => files::transfer(&strings(&msg["paths"]), arg("to"), true),
         "files-move" => files::transfer(&strings(&msg["paths"]), arg("to"), false),
         "files-trash" => files::to_trash(&strings(&msg["paths"])),
+        "trash-list" => files::trash_list(),
+        "trash-restore" => files::trash_restore(&strings(&msg["ids"])),
+        "trash-empty" => files::trash_empty(),
+        "account" => Ok(account::info()),
+        "change-password" => account::change_password(arg("old"), arg("new")),
+        "about" => account::about(),
         "usb-list" => usb::list(),
         "usb-mount" => usb::mount(arg("id")),
         "usb-eject" => usb::eject(arg("id")),
@@ -196,9 +207,48 @@ pub fn battery() -> Value {
             continue;
         }
         let capacity = read_trimmed(&dir, "capacity").and_then(|s| s.parse::<u8>().ok());
-        return json!({ "capacity": capacity, "status": read_trimmed(&dir, "status") });
+        let status = read_trimmed(&dir, "status");
+        let number = |name: &str| read_trimmed(&dir, name).and_then(|s| s.parse::<f64>().ok());
+        // Energy (µWh, µW) or charge (µAh, µA), whichever the battery reports.
+        let (now, full, rate) = match (number("energy_now"), number("power_now")) {
+            (Some(now), Some(rate)) => (now, number("energy_full"), rate),
+            _ => (
+                number("charge_now").unwrap_or(0.0),
+                number("charge_full"),
+                number("current_now").unwrap_or(0.0),
+            ),
+        };
+        let minutes = minutes_left(status.as_deref(), now, full, rate);
+        return json!({ "capacity": capacity, "status": status, "minutes": minutes });
     }
     Value::Null
+}
+
+/// Karakulak's version: the installed package's, or the crate's when run
+/// from a checkout.
+pub fn version() -> String {
+    Command::new("dpkg-query")
+        .args(["-W", "-f=${Version}", "karakulak"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success() && !o.stdout.is_empty())
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
+}
+
+/// Minutes until empty (discharging) or full (charging), when the battery
+/// says how fast it goes.
+fn minutes_left(status: Option<&str>, now: f64, full: Option<f64>, rate: f64) -> Option<u64> {
+    if rate <= 0.0 {
+        return None;
+    }
+    let hours = match status? {
+        "Discharging" => now / rate,
+        "Charging" => (full? - now).max(0.0) / rate,
+        _ => return None,
+    };
+    // Rates jump around just after plugging in; nobody needs "37 hours".
+    (hours < 24.0).then(|| (hours * 60.0).round() as u64)
 }
 
 fn read_trimmed(dir: &Path, name: &str) -> Option<String> {
@@ -214,6 +264,10 @@ pub fn emit(msg: &Value) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("karakulakd {}", version());
+        return Ok(());
+    }
     if std::env::args().nth(1).as_deref() == Some("--install") {
         std::process::exit(install::from_command_line());
     }
@@ -243,6 +297,14 @@ mod tests {
     #[test]
     fn end_of_input_is_none() {
         assert!(read_message(&mut [].as_slice()).unwrap().is_none());
+    }
+
+    #[test]
+    fn battery_minutes() {
+        assert_eq!(minutes_left(Some("Discharging"), 30.0, Some(60.0), 15.0), Some(120));
+        assert_eq!(minutes_left(Some("Charging"), 30.0, Some(60.0), 60.0), Some(30));
+        assert_eq!(minutes_left(Some("Full"), 60.0, Some(60.0), 0.0), None);
+        assert_eq!(minutes_left(Some("Discharging"), 60.0, None, 1.0), None);
     }
 
     #[test]

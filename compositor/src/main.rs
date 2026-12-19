@@ -15,6 +15,7 @@ mod layout;
 mod lock;
 mod overlay;
 mod pam;
+mod pointer;
 mod power;
 mod screencopy;
 mod screens;
@@ -27,6 +28,18 @@ use smithay::reexports::{calloop::EventLoop, wayland_server::Display};
 pub use state::State;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        // The installed package's version, or the crate's in a checkout.
+        let version = std::process::Command::new("dpkg-query")
+            .args(["-W", "-f=${Version}", "karakulak"])
+            .output()
+            .ok()
+            .filter(|o| o.status.success() && !o.stdout.is_empty())
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
+        println!("karakulak-compositor {version}");
+        return Ok(());
+    }
     if std::env::args().nth(1).as_deref() == Some("--pointer-screen") {
         return Ok(ipc::print_pointer_screen()?);
     }

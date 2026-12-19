@@ -1,5 +1,6 @@
-//! Settings page (settings.html): screens, region and language, privacy,
-//! updates, firewall, printers.
+//! Settings page (settings.html): one section at a time, picked from the
+//! menu on the left (or settings.html#section); the search box narrows the
+//! menu down.
 
 use leptos::prelude::*;
 use serde::Deserialize;
@@ -8,6 +9,8 @@ use karakulak_browser::{call, object, t, turkish};
 use leptos::task::spawn_local;
 
 use crate::run;
+use crate::ui::{Toasts, icon, look, notice, set_look};
+use wasm_bindgen::JsCast;
 
 #[derive(Clone, Deserialize)]
 struct Screen {
@@ -317,6 +320,31 @@ fn AccessibilitySettings(on_error: WriteSignal<String>) -> impl IntoView {
             </label>
             <label>
                 <span>
+                    {t("Karakulak sayfalarında yazı boyutu", "Text size on Karakulak's pages")}
+                    <small class="hint">{t("Ayarlar, Dosyalar, panel... Siteler için Ctrl + artı.", "Settings, Files, the panel... For websites, Ctrl + plus.")}</small>
+                </span>
+                <select on:change=move |ev| {
+                    let value = event_target_value(&ev);
+                    set_look("text", (!value.is_empty()).then_some(value.as_str()));
+                }>
+                    {[("", "Normal", "Normal"), ("large", "Büyük", "Large"), ("larger", "Daha büyük", "Larger")].map(|(code, tr, en)| {
+                        view! { <option value=code selected=look("text").unwrap_or_default() == code>{t(tr, en)}</option> }
+                    })}
+                </select>
+            </label>
+            <label>
+                <span>
+                    {t("Hareketi azalt", "Reduce motion")}
+                    <small class="hint">{t("Kayan ve solan geçişler kapanır.", "Sliding and fading transitions stop.")}</small>
+                </span>
+                <input
+                    type="checkbox"
+                    prop:checked=look("motion").is_some()
+                    on:change=move |ev| set_look("motion", event_target_checked(&ev).then_some("reduce"))
+                />
+            </label>
+            <label>
+                <span>
                     {t("Yüksek kontrast", "High contrast")}
                     <small class="hint">{t("Bir sonraki girişte uygulanır.", "Applies at the next login.")}</small>
                 </span>
@@ -478,16 +506,25 @@ fn BrightnessSettings(on_error: WriteSignal<String>) -> impl IntoView {
             .into_iter()
             .map(|screen| {
                 let how = match screen.method.as_str() {
-                    "backlight" => t("ekran ışığıyla", "with the backlight"),
-                    "ddc" => t("monitörün kendisiyle (DDC/CI)", "by the monitor itself (DDC/CI)"),
-                    _ => t("yazılımla", "in software"),
+                    "backlight" => t("ekranın ışığı", "the screen's backlight"),
+                    "ddc" => t("monitörün kendi ayarı", "the monitor's own setting"),
+                    _ => t("görüntü karartılarak", "darkening the picture"),
                 };
                 let id = screen.id.clone();
                 let software = screen.software;
                 view! {
                     <section class="card">
                         <label>
-                            <span>{format!("{}: {}", screen.name, t("yazılımla karart", "dim in software"))} <small class="hint">{if turkish() { format!("Şu an {how} ayarlanıyor.") } else { format!("Currently set {how}.") }}</small></span>
+                            <span>
+                                {format!("{}: {}", screen.name, t("parlaklığı görüntüyle ayarla", "set brightness on the picture"))}
+                                <small class="hint">
+                                    {if turkish() {
+                                        format!("Parlaklık tuşları ekranı değiştirmiyorsa aç. Şu an değişen: {how}.")
+                                    } else {
+                                        format!("Turn on if the brightness keys do not change this screen. Now changing: {how}.")
+                                    }}
+                                </small>
+                            </span>
                             <input
                                 type="checkbox"
                                 prop:checked=software
@@ -640,7 +677,12 @@ fn PrivacySettings(on_error: WriteSignal<String>) -> impl IntoView {
                     })}
                 </select>
             </label>
-            <p class="hint">{t("Telemetri her seviyede kapalıdır.", "Telemetry is off at every level.")}</p>
+            <p class="hint">
+                {t(
+                    "Standart: izleyiciler engellenir, siteler bozulmaz. Sıkı: daha az iz, bazı siteler düzgün çalışmayabilir. Paranoyak: en az iz, çoğu sitede giriş yapmak zorlaşır. Telemetri her seviyede kapalı.",
+                    "Standard: trackers are blocked, sites keep working. Strict: fewer traces, some sites may break. Paranoid: the fewest traces, logging in gets harder on many sites. Telemetry is off at every level.",
+                )}
+            </p>
         </section>
     }
 }
@@ -756,24 +798,394 @@ fn Extensions() -> impl IntoView {
     }
 }
 
+/// Firefox's own colours for websites follow the theme chosen here.
+async fn set_content_scheme(theme: &str) {
+    let value = match theme {
+        "light" => "light",
+        "dark" => "dark",
+        _ => "system",
+    };
+    let _ = call("browserSettings.overrideContentColorScheme.set", &[object(&[("value", value.into())])]).await;
+}
+
+const ACCENTS: [(&str, &str, &str, &str); 6] = [
+    ("", "Turuncu", "Orange", "#b5651d"),
+    ("blue", "Mavi", "Blue", "#2f6fdd"),
+    ("green", "Yeşil", "Green", "#2e8559"),
+    ("purple", "Mor", "Purple", "#7a4fcf"),
+    ("pink", "Pembe", "Pink", "#c23f78"),
+    ("slate", "Gri", "Grey", "#56657a"),
+];
+
+#[component]
+fn AppearanceSettings(on_error: WriteSignal<String>) -> impl IntoView {
+    let theme = RwSignal::new(look("theme").unwrap_or_default());
+    let accent = RwSignal::new(look("accent").unwrap_or_default());
+    let clock = RwSignal::new(karakulak_browser::pref("karakulak-clock").unwrap_or_else(|| "24".into()));
+    let pick_theme = move |value: &'static str| {
+        theme.set(value.to_string());
+        set_look("theme", (!value.is_empty()).then_some(value));
+        spawn_local(set_content_scheme(value));
+    };
+    view! {
+        <section class="card">
+            <h2>{t("Tema", "Theme")}</h2>
+            <div class="choices" role="radiogroup">
+                {[("", "Sistemle aynı", "Same as system", "theme-auto"), ("light", "Açık", "Light", "theme-light"), ("dark", "Koyu", "Dark", "theme-dark")]
+                    .map(|(code, tr, en, class)| view! {
+                        <button class="choice" role="radio" aria-checked=move || (theme.get() == code).to_string() on:click=move |_| pick_theme(code)>
+                            <span class=format!("swatch {class}")></span>
+                            {t(tr, en)}
+                        </button>
+                    })}
+            </div>
+            <p class="hint">{t("Karakulak'ın sayfaları ve sitelerin koyu/açık görünümü buna uyar.", "Karakulak's pages and the light/dark look of websites follow this.")}</p>
+        </section>
+        <section class="card">
+            <h2>{t("Vurgu rengi", "Accent colour")}</h2>
+            <div class="accents" role="radiogroup">
+                {ACCENTS.map(|(code, tr, en, colour)| view! {
+                    <button
+                        class="accent"
+                        role="radio"
+                        title=t(tr, en)
+                        aria-label=t(tr, en)
+                        aria-checked=move || (accent.get() == code).to_string()
+                        style=format!("--swatch: {colour}")
+                        on:click=move |_| {
+                            accent.set(code.to_string());
+                            set_look("accent", (!code.is_empty()).then_some(code));
+                        }
+                    >
+                        <Show when=move || accent.get() == code>{icon("check")}</Show>
+                    </button>
+                })}
+            </div>
+        </section>
+        <section class="card">
+            <label>
+                {t("Saat biçimi", "Clock")}
+                <select on:change=move |ev| {
+                    let value = event_target_value(&ev);
+                    karakulak_browser::set_pref("karakulak-clock", (value == "12").then_some("12"));
+                    clock.set(value);
+                }>
+                    <option value="24" selected=move || clock.get() != "12">"14:30"</option>
+                    <option value="12" selected=move || clock.get() == "12">"2:30 PM"</option>
+                </select>
+            </label>
+        </section>
+        <NightLight on_error />
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct Pointer {
+    speed: f64,
+    natural: bool,
+    tap: bool,
+}
+
+#[component]
+fn PointerSettings(on_error: WriteSignal<String>) -> impl IntoView {
+    let pointer = RwSignal::new(None::<Pointer>);
+    run::<Pointer>("pointer", vec![], on_error, move |p| pointer.set(p));
+    let save = move |change: &dyn Fn(&mut Pointer)| {
+        let Some(mut p) = pointer.get_untracked() else { return };
+        change(&mut p);
+        let args = vec![("speed", p.speed.into()), ("natural", p.natural.into()), ("tap", p.tap.into())];
+        run::<Pointer>("set-pointer", args, on_error, move |p| pointer.set(p));
+    };
+    move || {
+        pointer.get().map(|p| {
+            view! {
+                <section class="card">
+                    <label>
+                        {t("İmleç hızı", "Pointer speed")}
+                        <span class="range-with-ends">
+                            <small>{t("Yavaş", "Slow")}</small>
+                            <input
+                                type="range"
+                                min="-100"
+                                max="100"
+                                step="10"
+                                prop:value=((p.speed * 100.0).round() as i32).to_string()
+                                on:change=move |ev| {
+                                    let speed = event_target_value(&ev).parse::<f64>().unwrap_or(0.0) / 100.0;
+                                    save(&|p| p.speed = speed)
+                                }
+                            />
+                            <small>{t("Hızlı", "Fast")}</small>
+                        </span>
+                    </label>
+                </section>
+                <h2 class="group">{t("Dokunmatik yüzey", "Touchpad")}</h2>
+                <section class="card">
+                    <label>
+                        <span>
+                            {t("Dokunarak tıkla", "Tap to click")}
+                            <small class="hint">{t("Hafif bir dokunuş tıklama sayılır.", "A light tap counts as a click.")}</small>
+                        </span>
+                        <input type="checkbox" prop:checked=p.tap on:change=move |ev| {
+                            let on = event_target_checked(&ev);
+                            save(&|p| p.tap = on)
+                        } />
+                    </label>
+                    <label>
+                        <span>
+                            {t("Doğal kaydırma", "Natural scrolling")}
+                            <small class="hint">{t("Sayfa parmaklarla birlikte gider, telefondaki gibi.", "The page moves with your fingers, as on a phone.")}</small>
+                        </span>
+                        <input type="checkbox" prop:checked=p.natural on:change=move |ev| {
+                            let on = event_target_checked(&ev);
+                            save(&|p| p.natural = on)
+                        } />
+                    </label>
+                </section>
+            }
+        })
+    }
+}
+
+#[derive(Clone, Deserialize)]
+struct Account {
+    encrypted: bool,
+}
+
+#[component]
+fn AccountSettings(on_error: WriteSignal<String>) -> impl IntoView {
+    let account = RwSignal::new(None::<Account>);
+    run::<Account>("account", vec![], on_error, move |a| account.set(a));
+    let old = RwSignal::new(String::new());
+    let new = RwSignal::new(String::new());
+    let again = RwSignal::new(String::new());
+    let show = RwSignal::new(false);
+    let busy = RwSignal::new(false);
+    let problem = move || {
+        let (n, a) = (new.get(), again.get());
+        if n.is_empty() {
+            None
+        } else if n.chars().count() < 4 {
+            Some(t("Yeni şifre en az 4 karakter olmalı.", "The new password needs at least 4 characters."))
+        } else if !a.is_empty() && a != n {
+            Some(t("İki yeni şifre aynı değil.", "The two new passwords differ."))
+        } else {
+            None
+        }
+    };
+    let ready = move || !old.get().is_empty() && !new.get().is_empty() && new.get() == again.get() && problem().is_none();
+    let submit = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        if !ready() {
+            return;
+        }
+        busy.set(true);
+        let args = vec![("old", old.get_untracked().into()), ("new", new.get_untracked().into())];
+        spawn_local(async move {
+            match crate::send::<()>("change-password", &args).await {
+                Ok(_) => {
+                    old.set(String::new());
+                    new.set(String::new());
+                    again.set(String::new());
+                    notice(t("Şifre değişti", "Password changed"));
+                }
+                Err(e) => on_error.set(crate::error_message(&e)),
+            }
+            busy.set(false);
+        });
+    };
+    let kind = move || if show.get() { "text" } else { "password" };
+    view! {
+        <form class="card" on:submit=submit>
+            <h2>{t("Şifreyi değiştir", "Change password")}</h2>
+            <p class="hint">
+                {move || if account.get().is_some_and(|a| a.encrypted) {
+                    t(
+                        "Kilit ekranı, yönetici işleri ve diskin kilidi için aynı şifre: üçü birden değişir.",
+                        "One password for the lock screen, admin tasks and the disk lock: all three change.",
+                    )
+                } else {
+                    t("Kilit ekranı ve yönetici işleri için kullanılır.", "Used for the lock screen and admin tasks.")
+                }}
+            </p>
+            <label>
+                {t("Şu anki şifre", "Current password")}
+                <input type=kind autocomplete="current-password" bind:value=old />
+            </label>
+            <label>
+                {t("Yeni şifre", "New password")}
+                <input type=kind autocomplete="new-password" bind:value=new />
+            </label>
+            <label>
+                {t("Yeni şifre (tekrar)", "New password (again)")}
+                <input type=kind autocomplete="new-password" bind:value=again />
+            </label>
+            <p class="hint warn">{move || problem().unwrap_or_default()}</p>
+            <div class="row-end">
+                <label class="inline">
+                    <input type="checkbox" bind:checked=show />
+                    {t("Şifreleri göster", "Show passwords")}
+                </label>
+                <button type="submit" class="primary" prop:disabled=move || !ready() || busy.get()>
+                    {move || if busy.get() { t("Değiştiriliyor…", "Changing…") } else { t("Şifreyi değiştir", "Change password") }}
+                </button>
+            </div>
+        </form>
+        <Show when=move || account.get().is_some_and(|a| a.encrypted)>
+            <section class="card">
+                <p class="with-icon">{icon("shield")}{t("Disk şifreli: bilgisayar çalınsa bile dosyaların okunamaz.", "The disk is encrypted: your files cannot be read even if the computer is stolen.")}</p>
+            </section>
+        </Show>
+    }
+}
+
+#[derive(Clone, Deserialize)]
+struct Usage {
+    used: u64,
+    total: u64,
+}
+
+#[derive(Clone, Deserialize)]
+struct About {
+    version: String,
+    system: Option<String>,
+    kernel: Option<String>,
+    computer: Option<String>,
+    cpu: Option<String>,
+    cores: Option<u32>,
+    memory: Option<u64>,
+    disk: Option<Usage>,
+    firefox: Option<String>,
+}
+
+fn gb(bytes: u64) -> String {
+    format!("{:.0} GB", bytes as f64 / 1e9)
+}
+
+#[component]
+fn AboutSettings(on_error: WriteSignal<String>) -> impl IntoView {
+    let about = RwSignal::new(None::<About>);
+    run::<About>("about", vec![], on_error, move |a| about.set(a));
+    let copy = move |_| {
+        let Some(a) = about.get_untracked() else { return };
+        let text = [
+            Some(format!("Karakulak {}", a.version)),
+            a.computer.clone(),
+            a.cpu.clone(),
+            a.memory.map(gb),
+            a.system.clone(),
+            a.kernel.map(|k| format!("Linux {k}")),
+            a.firefox.map(|f| format!("Firefox {f}")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n");
+        spawn_local(async move {
+            let clipboard = karakulak_browser::get(&karakulak_browser::get(&window(), "navigator"), "clipboard");
+            if let Ok(write) = karakulak_browser::get(&clipboard, "writeText").dyn_into::<js_sys::Function>()
+                && let Ok(promise) = write.call1(&clipboard, &text.into())
+                && let Ok(promise) = promise.dyn_into::<js_sys::Promise>()
+            {
+                let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
+                notice(t("Kopyalandı", "Copied"));
+            }
+        });
+    };
+    let row = |label: &'static str, value: Option<String>| {
+        value.map(|v| view! { <tr><td>{label}</td><td>{v}</td></tr> })
+    };
+    move || {
+        about.get().map(|a| {
+            view! {
+                <section class="card about">
+                    <div class="about-head">
+                        <img src="logo.svg" alt="" width="56" height="56" />
+                        <div>
+                            <h2>"Karakulak"</h2>
+                            <p class="hint">{format!("{} {}", t("Sürüm", "Version"), a.version)}</p>
+                        </div>
+                    </div>
+                    <table class="keys">
+                        {row(t("Bilgisayar", "Computer"), a.computer.clone())}
+                        {row(t("İşlemci", "Processor"), a.cpu.clone().map(|c| match a.cores {
+                            Some(n) => format!("{c} ({n} {})", t("çekirdek", "cores")),
+                            None => c,
+                        }))}
+                        {row(t("Bellek", "Memory"), a.memory.map(gb))}
+                        {row(t("Disk", "Disk"), a.disk.clone().map(|d| if turkish() {
+                            format!("{} / {} dolu", gb(d.used), gb(d.total))
+                        } else {
+                            format!("{} of {} used", gb(d.used), gb(d.total))
+                        }))}
+                        {row("Firefox", a.firefox.clone())}
+                        {row(t("Temel sistem", "Base system"), a.system.clone())}
+                        {row(t("Çekirdek", "Kernel"), a.kernel.clone())}
+                    </table>
+                    <div class="row-end">
+                        <button on:click=copy>{icon("copy")}{t("Bilgileri kopyala", "Copy details")}</button>
+                        <a class="button" href="report.html">{icon("alert")}{t("Sorun bildir", "Report a problem")}</a>
+                    </div>
+                </section>
+                <section class="card">
+                    <p class="hint">
+                        {t(
+                            "Karakulak özgür yazılımdır (GPL-3.0). Kaynak kodu: ",
+                            "Karakulak is free software (GPL-3.0). Source code: ",
+                        )}
+                        <a href="https://github.com/onurbaydas/karakulak" target="_blank">"github.com/onurbaydas/karakulak"</a>
+                    </p>
+                </section>
+            }
+        })
+    }
+}
+
+/// The sections in the menu: id (also the #hash), icon, title, and words a
+/// search should find them by.
+const SECTIONS: [(&str, &str, &str, &str, &str); 12] = [
+    ("appearance", "palette", "Görünüm", "Appearance", "tema koyu açık renk saat gece ışığı theme dark light colour color accent clock night"),
+    ("screens", "monitor", "Ekranlar", "Screens", "çözünürlük ölçek parlaklık monitör resolution scale brightness monitor display"),
+    ("sound", "volume", "Ses", "Sound", "hoparlör kulaklık mikrofon speaker headphones microphone audio"),
+    ("pointer", "mouse", "Fare ve dokunmatik yüzey", "Mouse and touchpad", "imleç hız dokunarak tıkla kaydırma touchpad pointer speed tap scroll"),
+    ("keyboard", "keyboard", "Klavye ve dil", "Keyboard and language", "dil klavye düzen saat dilimi türkçe language layout time zone region"),
+    ("accessibility", "accessibility", "Erişilebilirlik", "Accessibility", "yazı boyutu büyük kontrast hareket text size large contrast motion"),
+    ("privacy", "shield", "Gizlilik ve güvenlik", "Privacy and security", "gizlilik tor güvenlik duvarı izleyici privacy firewall tracker"),
+    ("vpn", "vpn", "VPN", "VPN", "wireguard mullvad proton vpn"),
+    ("account", "user", "Hesap", "Account", "şifre parola disk şifreleme password encryption"),
+    ("backup", "backup", "Yedekleme", "Backup", "yedek geri yükle usb backup restore"),
+    ("system", "settings", "Sistem", "System", "güncelleme yazıcı eklenti update printer extension add-on"),
+    ("about", "info", "Hakkında", "About", "sürüm bilgisayar işlemci bellek version computer processor memory"),
+];
+
+fn section_from_hash() -> &'static str {
+    let hash = window().location().hash().unwrap_or_default();
+    let hash = hash.trim_start_matches('#');
+    SECTIONS.iter().find(|s| s.0 == hash).map_or(SECTIONS[0].0, |s| s.0)
+}
+
 #[component]
 pub fn Settings() -> impl IntoView {
     let (error, set_error) = signal(String::new());
+    let section = RwSignal::new(section_from_hash());
+    let query = RwSignal::new(String::new());
+    let _hash = window_event_listener(leptos::ev::hashchange, move |_| section.set(section_from_hash()));
     let screens = RwSignal::new(Vec::<Screen>::new());
     run::<Vec<Screen>>("screens", vec![], set_error, move |s| screens.set(s.unwrap_or_default()));
 
-    view! {
-        <main class="settings">
-            <h1>{t("Ayarlar", "Settings")}</h1>
-            <p>
-                <a href="help.html">{t("Yardım", "Help")}</a>
-                " · "
-                <a href="shortcuts.html">{t("Klavye kısayolları (Super + /)", "Keyboard shortcuts (Super + /)")}</a>
-                " · "
-                <a href="report.html">{t("Sorun bildir", "Report a problem")}</a>
-            </p>
-            <p class="error" role="alert">{error}</p>
-            <h2 class="group">{t("Ekranlar", "Screens")}</h2>
+    let matches = move |(_, _, tr, en, words): &(&str, &str, &str, &str, &str)| {
+        let q = query.get().to_lowercase();
+        q.is_empty() || [tr, en, words].iter().any(|w| w.to_lowercase().contains(q.trim()))
+    };
+    let pick = move |id: &'static str| {
+        section.set(id);
+        let _ = window().location().set_hash(id);
+    };
+
+    let title = move || SECTIONS.iter().find(|s| s.0 == section.get()).map(|s| t(s.2, s.3)).unwrap_or_default();
+    let body = move || match section.get() {
+        "appearance" => view! { <AppearanceSettings on_error=set_error /> }.into_any(),
+        "screens" => view! {
             {move || {
                 screens
                     .get()
@@ -781,27 +1193,79 @@ pub fn Settings() -> impl IntoView {
                     .map(|screen| view! { <ScreenSettings screen screens on_error=set_error /> })
                     .collect_view()
             }}
+            <h2 class="group">{t("Parlaklık", "Brightness")}</h2>
             <BrightnessSettings on_error=set_error />
-            <p class="hint">{t("Parlaklık tuşları ekranı değiştirmiyorsa \"yazılımla karart\"ı aç.", "If the brightness keys do not change a screen, turn on \"dim in software\".")}</p>
-            <NightLight on_error=set_error />
-            <h2 class="group">{t("Erişilebilirlik", "Accessibility")}</h2>
-            <AccessibilitySettings on_error=set_error />
-            <h2 class="group">{t("Bölge ve dil", "Region and language")}</h2>
+        }
+        .into_any(),
+        "sound" => view! { <SoundSettings on_error=set_error /> }.into_any(),
+        "pointer" => view! { <PointerSettings on_error=set_error /> }.into_any(),
+        "keyboard" => view! {
             <RegionSettings on_error=set_error />
-            <h2 class="group">{t("Gizlilik", "Privacy")}</h2>
+            <p class="hint"><a href="shortcuts.html">{t("Klavye kısayolları (Super + /)", "Keyboard shortcuts (Super + /)")}</a></p>
+        }
+        .into_any(),
+        "accessibility" => view! { <AccessibilitySettings on_error=set_error /> }.into_any(),
+        "privacy" => view! {
             <PrivacySettings on_error=set_error />
-            <h2 class="group">{t("Ses", "Sound")}</h2>
-            <SoundSettings on_error=set_error />
             <h2 class="group">"Tor"</h2>
             <TorSettings on_error=set_error />
-            <h2 class="group">"VPN"</h2>
-            <VpnSettings on_error=set_error />
-            <h2 class="group">{t("Yedekleme", "Backup")}</h2>
-            <BackupSettings on_error=set_error />
-            <h2 class="group">{t("Sistem", "System")}</h2>
+        }
+        .into_any(),
+        "vpn" => view! { <VpnSettings on_error=set_error /> }.into_any(),
+        "account" => view! { <AccountSettings on_error=set_error /> }.into_any(),
+        "backup" => view! { <BackupSettings on_error=set_error /> }.into_any(),
+        "system" => view! {
             <SystemSettings on_error=set_error />
             <h2 class="group">{t("Önerilen eklentiler", "Recommended extensions")}</h2>
             <Extensions />
-        </main>
+        }
+        .into_any(),
+        _ => view! { <AboutSettings on_error=set_error /> }.into_any(),
+    };
+
+    view! {
+        <div class="settings">
+            <nav class="sections" aria-label=t("Ayar bölümleri", "Settings sections")>
+                <h1>{t("Ayarlar", "Settings")}</h1>
+                <label class="search">
+                    {icon("search")}
+                    <input
+                        type="search"
+                        placeholder=t("Ayar ara", "Find a setting")
+                        bind:value=query
+                        on:keydown=move |ev| {
+                            // Enter opens the first match.
+                            if ev.key() == "Enter"
+                                && let Some(first) = SECTIONS.iter().find(|s| matches(s))
+                            {
+                                pick(first.0);
+                            }
+                        }
+                    />
+                </label>
+                {SECTIONS.map(|s| {
+                    let (id, icon_name, tr, en, _) = s;
+                    view! {
+                        <Show when=move || matches(&s)>
+                            <button class="ghost section" aria-current=move || (section.get() == id).then_some("page") on:click=move |_| pick(id)>
+                                {icon(icon_name)}
+                                <span>{t(tr, en)}</span>
+                            </button>
+                        </Show>
+                    }
+                })}
+                <Show when=move || !SECTIONS.iter().any(&matches)>
+                    <p class="hint nothing">{t("Bulunamadı", "Nothing found")}</p>
+                </Show>
+                <div class="links">
+                    <a href="help.html">{icon("help")}{t("Yardım", "Help")}</a>
+                </div>
+            </nav>
+            <main class="section-body">
+                <h1>{title}</h1>
+                {body}
+            </main>
+            <Toasts error set_error />
+        </div>
     }
 }

@@ -15,18 +15,19 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 
 /// The user's folders: `[{"name", "path"}]`.
+/// `[{"id", "path"}]`: the page names them in its own language.
 pub fn places() -> Value {
     let candidates = [
-        ("Ev", dirs::home_dir()),
-        ("İndirilenler", dirs::download_dir()),
-        ("Belgeler", dirs::document_dir()),
-        ("Resimler", dirs::picture_dir()),
-        ("Müzik", dirs::audio_dir()),
-        ("Videolar", dirs::video_dir()),
+        ("home", dirs::home_dir()),
+        ("downloads", dirs::download_dir()),
+        ("documents", dirs::document_dir()),
+        ("pictures", dirs::picture_dir()),
+        ("music", dirs::audio_dir()),
+        ("videos", dirs::video_dir()),
     ];
     let places: Vec<Value> = candidates
         .into_iter()
-        .filter_map(|(name, path)| path.filter(|p| p.is_dir()).map(|p| json!({ "name": name, "path": p })))
+        .filter_map(|(id, path)| path.filter(|p| p.is_dir()).map(|p| json!({ "id": id, "path": p })))
         .collect();
     Value::Array(places)
 }
@@ -177,6 +178,43 @@ pub fn transfer(paths: &[String], to: &str, keep_original: bool) -> Result<Value
 pub fn to_trash(paths: &[String]) -> Result<Value, String> {
     trash::delete_all(paths).map_err(err)?;
     Ok(Value::Null)
+}
+
+/// What is in the trash, newest first: `[{"id", "name", "from", "deleted"}]`.
+pub fn trash_list() -> Result<Value, String> {
+    let mut items = trash::os_limited::list().map_err(err)?;
+    items.sort_by_key(|i| std::cmp::Reverse(i.time_deleted));
+    Ok(Value::Array(
+        items
+            .into_iter()
+            .map(|i| {
+                json!({
+                    "id": i.id.to_string_lossy(),
+                    "name": i.name.to_string_lossy(),
+                    "from": i.original_parent,
+                    "deleted": i.time_deleted,
+                })
+            })
+            .collect(),
+    ))
+}
+
+/// Puts the chosen items back where they were.
+pub fn trash_restore(ids: &[String]) -> Result<Value, String> {
+    let items: Vec<_> = trash::os_limited::list()
+        .map_err(err)?
+        .into_iter()
+        .filter(|i| ids.iter().any(|id| *id == i.id.to_string_lossy()))
+        .collect();
+    trash::os_limited::restore_all(items).map_err(err)?;
+    trash_list()
+}
+
+/// Deletes everything in the trash for good.
+pub fn trash_empty() -> Result<Value, String> {
+    let items = trash::os_limited::list().map_err(err)?;
+    trash::os_limited::purge_all(items).map_err(err)?;
+    trash_list()
 }
 
 #[cfg(test)]
