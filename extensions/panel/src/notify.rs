@@ -1,5 +1,7 @@
 //! Notifications for system events (from karakulakd's "watch" port) and
 //! finished downloads. Runs in the background page (background.js).
+//! Do not disturb (panel) keeps them quiet, except a low battery; a click
+//! opens the page the notification is about.
 
 use std::cell::RefCell;
 
@@ -12,7 +14,15 @@ thread_local! {
     static PORT: RefCell<Option<JsValue>> = const { RefCell::new(None) };
 }
 
-fn notify(title: &str, body: &str) {
+/// What a click on a notification opens, by the start of its id.
+const TARGETS: [(&str, &str); 3] =
+    [("usb", "files.html"), ("update", "settings.html#system"), ("download", "files.html#downloads")];
+
+fn notify(kind: &str, title: &str, body: &str) {
+    if kind != "battery" && crate::ui::quiet() {
+        return;
+    }
+    let id = format!("{kind}-{}", js_sys::Date::now());
     let options = object(&[
         ("type", "basic".into()),
         ("title", title.into()),
@@ -20,7 +30,7 @@ fn notify(title: &str, body: &str) {
         ("iconUrl", "logo.svg".into()),
     ]);
     spawn_local(async move {
-        let _ = call("notifications.create", &[options]).await;
+        let _ = call("notifications.create", &[id.into(), options]).await;
     });
 }
 
@@ -28,13 +38,13 @@ fn on_event(msg: JsValue) {
     match get(&msg, "event").as_string().as_deref() {
         Some("usb-added") => {
             let name = get(&msg, "name").as_string().filter(|n| !n.is_empty()).unwrap_or_else(|| "USB".into());
-            notify(t("USB bellek takıldı", "USB stick connected"), &format!("{name} — {}", t("Dosyalar'da açabilirsin.", "Open it in Files.")));
+            notify("usb", t("USB bellek takıldı", "USB stick connected"), &format!("{name} — {}", t("Dosyalar'da açabilirsin.", "Open it in Files.")));
         }
         Some("update-finished") => {
             if get(&msg, "ok").as_bool() == Some(true) {
-                notify(t("Güncelleme bitti", "Update finished"), t("Sistem güncel.", "The system is up to date."));
+                notify("update", t("Güncelleme bitti", "Update finished"), t("Sistem güncel.", "The system is up to date."));
             } else {
-                notify(t("Güncelleme başarısız", "Update failed"), t("Daha sonra tekrar dene.", "Try again later."));
+                notify("update", t("Güncelleme başarısız", "Update failed"), t("Daha sonra tekrar dene.", "Try again later."));
             }
         }
         Some("battery-low") => {
@@ -44,7 +54,7 @@ fn on_event(msg: JsValue) {
             } else {
                 format!("Battery at {percent:.0}%. Plug in the charger.")
             };
-            notify(t("Pil azaldı", "Battery low"), &body);
+            notify("battery", t("Pil azaldı", "Battery low"), &body);
         }
         _ => {}
     }
@@ -87,6 +97,16 @@ pub async fn download_changed(delta: JsValue) -> Result<(), JsValue> {
         .as_string()
         .and_then(|path| path.rsplit('/').next().map(String::from))
         .unwrap_or_default();
-    notify(t("İndirme tamamlandı", "Download finished"), &file);
+    notify("download", t("İndirme tamamlandı", "Download finished"), &file);
+    Ok(())
+}
+
+/// notifications.onClicked: open the page it is about.
+#[wasm_bindgen]
+pub async fn notification_clicked(id: String) -> Result<(), JsValue> {
+    if let Some((_, url)) = TARGETS.iter().find(|(kind, _)| id.starts_with(&format!("{kind}-"))) {
+        call("tabs.create", &[object(&[("url", (*url).into())])]).await?;
+    }
+    call("notifications.clear", &[id.into()]).await?;
     Ok(())
 }

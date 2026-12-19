@@ -1,66 +1,177 @@
-:root {
-  color-scheme: light dark;
-  --bg: #f6f3ee;
-  --fg: #1d1a16;
-  --muted: #6b645b;
-  --card: #ffffff;
-  --accent: #b5651d;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #151310;
-    --fg: #eee8df;
-    --muted: #a39a8e;
-    --card: #221f1a;
-  }
-}
+/* The welcome steps. Colours, buttons and fields come from theme.css. */
 
 body {
-  margin: 0;
-  min-height: 100vh;
   display: grid;
   place-items: center;
-  background: var(--bg);
-  color: var(--fg);
-  font: 16px/1.5 system-ui, sans-serif;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, var(--accent-soft), var(--bg) 60%);
 }
 
 main {
-  width: min(32rem, 100% - 2rem);
+  width: min(34rem, 100% - 2rem);
+  padding: 2rem 0;
 }
 
-.en,
-button span {
+.hidden {
+  display: none !important;
+}
+
+.step {
+  animation: fade-in var(--speed) ease-out;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-bottom: 2rem;
+}
+
+.dots span {
+  width: 2rem;
+  height: 0.3rem;
+  background: var(--line);
+  border-radius: 1rem;
+  transition: background var(--speed);
+}
+
+.dots span.on {
+  background: var(--accent);
+}
+
+h1 {
+  text-align: center;
+}
+
+.lead {
+  margin: -0.5rem 0 1.5rem;
   color: var(--muted);
-}
-
-button {
-  display: block;
-  width: 100%;
-  margin: 0.75rem 0;
-  padding: 1rem;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: var(--card);
-  border: 2px solid transparent;
-  border-radius: 0.75rem;
-  cursor: pointer;
-}
-
-button:hover,
-button:focus-visible,
-button[aria-pressed="true"] {
-  border-color: var(--accent);
-}
-
-button span {
-  display: block;
+  text-align: center;
+  font-size: 1.05rem;
 }
 
 .logo {
   display: block;
   width: 6rem;
+  margin: 0 auto 1.25rem;
+}
+
+.card label.inline {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.card input[type="password"],
+.card input[type="text"] {
+  width: 14rem;
+}
+
+.buttons {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.5rem;
+}
+
+.buttons button {
+  min-width: 8rem;
+}
+
+.problem {
+  min-height: 1.4em;
+  color: var(--danger);
+}
+
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.status-card .i {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--muted);
+}
+
+.status-card.ok .i {
+  color: var(--ok);
+}
+
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+button.level {
+  justify-content: flex-start;
+  gap: 0.9rem;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  font-weight: normal;
+}
+
+button.level span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+button.level small {
+  color: var(--muted);
+}
+
+button.level[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.radio {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+button.level[aria-checked="true"] .radio {
+  border: 5px solid var(--accent);
+}
+
+.done-mark {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
   margin: 0 auto 1rem;
+  color: #fff;
+  background: var(--ok);
+  border-radius: 50%;
+}
+
+.done-mark .i {
+  width: 2.25rem;
+  height: 2.25rem;
+  stroke-width: 2.5;
+}
+
+.tips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tips li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0.5rem 0;
+  padding: 0.8rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.tips .i {
+  color: var(--accent);
 }

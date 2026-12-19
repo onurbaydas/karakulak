@@ -39,6 +39,8 @@ fn post(message: JsValue) {
 }
 
 fn send_input(data: &str) {
+    // Typing brings the view back down from the scrollback.
+    PARSER.with_borrow_mut(|p| p.screen_mut().set_scrollback(0));
     if let Some(term) = TERM.with_borrow(|t| *t) {
         post(object(&[("cmd", "term-input".into()), ("term", (term as f64).into()), ("data", data.into())]));
     }
@@ -253,8 +255,20 @@ pub fn Terminal() -> impl IntoView {
         }
     };
 
+    // The wheel scrolls through earlier output, three lines a notch.
+    let wheel = move |ev: leptos::ev::WheelEvent| {
+        // Firefox reports lines (mode 1) for a mouse wheel, pixels for a touchpad.
+        let lines_by = if ev.delta_mode() == 1 { ev.delta_y() } else { ev.delta_y() / 100.0 * 3.0 }.round() as i64;
+        let lines_by = if lines_by == 0 { ev.delta_y().signum() as i64 } else { lines_by };
+        PARSER.with_borrow_mut(|p| {
+            let now = p.screen().scrollback() as i64;
+            p.screen_mut().set_scrollback((now - lines_by).max(0) as usize);
+        });
+        lines.set(snapshot());
+    };
+
     view! {
-        <pre class="terminal" tabindex="0" autofocus on:keydown=keydown>
+        <pre class="terminal" tabindex="0" autofocus on:keydown=keydown on:wheel=wheel>
             {move || {
                 lines
                     .get()

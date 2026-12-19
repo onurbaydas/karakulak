@@ -5,6 +5,7 @@
   "type": "stdio",
   "allowed_extensions": [
     "panel@karakulak",
-    "lock@karakulak"
+    "lock@karakulak",
+    "welcome@karakulak"
   ]
 }

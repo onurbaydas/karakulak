@@ -32,6 +32,23 @@ const FIREFOX: [(&str, &str, &str); 8] = [
     ("F11", "Tam ekran", "Full screen"),
 ];
 
+const FILES: [(&str, &str, &str); 8] = [
+    ("Enter", "Aç", "Open"),
+    ("F2", "Yeniden adlandır", "Rename"),
+    ("Delete", "Çöpe at", "Move to trash"),
+    ("Ctrl + C  /  X  /  V", "Kopyala / kes / yapıştır", "Copy / cut / paste"),
+    ("Ctrl + A", "Hepsini seç", "Select all"),
+    ("Ctrl + F", "Ara", "Search"),
+    ("Ctrl + H", "Gizli dosyaları göster", "Show hidden files"),
+    ("Alt + ←  /  Alt + ↑", "Geri / üst klasör", "Back / parent folder"),
+];
+
+const TERMINAL: [(&str, &str, &str); 3] = [
+    ("Ctrl + Shift + C  /  V", "Kopyala / yapıştır", "Copy / paste"),
+    ("Ctrl + +  /  −  /  0", "Yazı boyutu", "Text size"),
+    ("🖱", "Fare tekerleği: eski çıktıya kaydır", "Mouse wheel: scroll back through output"),
+];
+
 fn table(rows: &'static [(&'static str, &'static str, &'static str)]) -> impl IntoView {
     view! {
         <section class="card">
@@ -54,6 +71,10 @@ pub fn Shortcuts() -> impl IntoView {
             {table(&KARAKULAK)}
             <h2 class="group">"Firefox"</h2>
             {table(&FIREFOX)}
+            <h2 class="group">{t("Dosyalar", "Files")}</h2>
+            {table(&FILES)}
+            <h2 class="group">"Terminal"</h2>
+            {table(&TERMINAL)}
         </main>
     }
 }

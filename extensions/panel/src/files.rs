@@ -274,8 +274,10 @@ pub fn Files() -> impl IntoView {
 
     run::<Vec<Place>>("files-places", vec![], set_error, move |p| {
         let p = p.unwrap_or_default();
-        if let Some(home) = p.first() {
-            load(home.path.clone());
+        // files.html#downloads opens that place (from a notification).
+        let wanted = window().location().hash().unwrap_or_default().trim_start_matches('#').to_string();
+        if let Some(start) = p.iter().find(|place| place.id == wanted).or(p.first()) {
+            load(start.path.clone());
         }
         places.set(p);
     });

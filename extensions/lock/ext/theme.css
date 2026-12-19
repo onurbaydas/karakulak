@@ -1,0 +1,650 @@
+/* Karakulak's look, shared by every page of the panel extension.
+ *
+ * Light and dark follow the system unless Settings picks one
+ * (<html data-theme="light|dark">); the accent colour comes from
+ * <html data-accent="...">. boot.js sets both before the page draws. */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f3ee;
+  --bg-2: #efebe4;
+  --card: #ffffff;
+  --raised: #ffffff;
+  --fg: #1d1a16;
+  --muted: #6b645b;
+  --line: #e4ddd2;
+  --line-strong: #cfc6b8;
+  --accent: #b5651d;
+  --accent-fg: #ffffff;
+  --accent-soft: #f4e3d2;
+  --danger: #b3261e;
+  --danger-soft: #fbe4e1;
+  --ok: #2e7d4f;
+  --shadow: 0 1px 2px rgb(40 30 20 / 0.06), 0 4px 16px rgb(40 30 20 / 0.06);
+  --shadow-pop: 0 8px 32px rgb(40 30 20 / 0.18);
+  --radius: 12px;
+  --radius-small: 8px;
+  --gap: 0.75rem;
+  --speed: 140ms;
+  font-size: 15px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151310;
+  --bg-2: #1b1915;
+  --card: #221f1a;
+  --raised: #2a2620;
+  --fg: #eee8df;
+  --muted: #a39a8e;
+  --line: #322d26;
+  --line-strong: #4a4339;
+  --accent: #d28a45;
+  --accent-fg: #1d1408;
+  --accent-soft: #3f2c19;
+  --danger: #f2766b;
+  --danger-soft: #3d1f1c;
+  --ok: #6fcf97;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  --shadow-pop: 0 8px 32px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #151310;
+    --bg-2: #1b1915;
+    --card: #221f1a;
+    --raised: #2a2620;
+    --fg: #eee8df;
+    --muted: #a39a8e;
+    --line: #322d26;
+    --line-strong: #4a4339;
+    --accent: #d28a45;
+    --accent-fg: #1d1408;
+    --accent-soft: #3f2c19;
+    --danger: #f2766b;
+    --danger-soft: #3d1f1c;
+    --ok: #6fcf97;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+    --shadow-pop: 0 8px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Accent colours offered in Settings → Appearance. */
+:root[data-accent="blue"] { --accent: #2f6fdd; --accent-soft: #dde8fb; }
+:root[data-accent="green"] { --accent: #2e8559; --accent-soft: #d9efe2; }
+:root[data-accent="purple"] { --accent: #7a4fcf; --accent-soft: #e9e0fa; }
+:root[data-accent="pink"] { --accent: #c23f78; --accent-soft: #f9dfea; }
+:root[data-accent="slate"] { --accent: #56657a; --accent-soft: #e2e7ee; }
+:root[data-theme="dark"][data-accent="blue"] { --accent: #7ea6f0; --accent-soft: #1d2a42; --accent-fg: #0b1220; }
+:root[data-theme="dark"][data-accent="green"] { --accent: #6cc495; --accent-soft: #19301f; --accent-fg: #08160d; }
+:root[data-theme="dark"][data-accent="purple"] { --accent: #b196ee; --accent-soft: #2b2140; --accent-fg: #150d24; }
+:root[data-theme="dark"][data-accent="pink"] { --accent: #ee8ab5; --accent-soft: #3c1b2a; --accent-fg: #240b16; }
+:root[data-theme="dark"][data-accent="slate"] { --accent: #a3b1c4; --accent-soft: #262c35; --accent-fg: #11151b; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-accent="blue"] { --accent: #7ea6f0; --accent-soft: #1d2a42; --accent-fg: #0b1220; }
+  :root:not([data-theme="light"])[data-accent="green"] { --accent: #6cc495; --accent-soft: #19301f; --accent-fg: #08160d; }
+  :root:not([data-theme="light"])[data-accent="purple"] { --accent: #b196ee; --accent-soft: #2b2140; --accent-fg: #150d24; }
+  :root:not([data-theme="light"])[data-accent="pink"] { --accent: #ee8ab5; --accent-soft: #3c1b2a; --accent-fg: #240b16; }
+  :root:not([data-theme="light"])[data-accent="slate"] { --accent: #a3b1c4; --accent-soft: #262c35; --accent-fg: #11151b; }
+}
+
+/* Settings → Accessibility → larger text scales everything. */
+:root[data-text="large"] { font-size: 17px; }
+:root[data-text="larger"] { font-size: 19px; }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.5 system-ui, "Noto Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 620;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+p {
+  margin: 0.5rem 0;
+}
+
+/* Icons from icons.svg: <svg class="i"><use href="icons.svg#name"/></svg> */
+.i {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.25em;
+}
+
+.i.big {
+  width: 2.5rem;
+  height: 2.5rem;
+  stroke-width: 1.4;
+}
+
+/* Buttons */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.95rem;
+  font: inherit;
+  font-weight: 520;
+  color: inherit;
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  transition: background var(--speed), border-color var(--speed), color var(--speed), transform var(--speed);
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  border-color: var(--line-strong);
+  background: var(--raised);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.primary,
+.button.primary {
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.primary:hover:not(:disabled),
+.button.primary:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  filter: brightness(1.08);
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+button.danger.primary,
+button.danger.armed {
+  color: #fff;
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--bg-2);
+  border-color: transparent;
+}
+
+button.icon-button {
+  width: 2.25rem;
+  padding: 0;
+}
+
+button.active,
+button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Fields */
+input[type="text"],
+input[type="password"],
+input[type="search"],
+input[type="number"],
+input:not([type]),
+select,
+textarea {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.7rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  transition: border-color var(--speed), box-shadow var(--speed);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Checkboxes are switches. */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 2.4rem;
+  height: 1.4rem;
+  margin: 0;
+  background: var(--line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--speed);
+}
+
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform var(--speed);
+}
+
+input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+
+input[type="checkbox"]:checked::after {
+  transform: translateX(1rem);
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+input[type="radio"] {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+input[type="range"] {
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 0.35rem;
+  background: var(--line-strong);
+  border-radius: 1rem;
+}
+
+input[type="range"]::-moz-range-progress {
+  height: 0.35rem;
+  background: var(--accent);
+  border-radius: 1rem;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  background: var(--card);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+}
+
+/* Keyboard focus is always visible. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:focus-visible {
+  outline: none;
+}
+
+/* Layout pieces */
+.page {
+  width: min(44rem, 100% - 2rem);
+  margin: 2.5rem auto 4rem;
+}
+
+.page.wide {
+  width: min(60rem, 100% - 2rem);
+}
+
+.card {
+  margin: var(--gap) 0;
+  padding: 1rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.card > h2:first-child {
+  margin-top: 0;
+}
+
+h2.group {
+  margin: 2rem 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.card label,
+label.row-setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.5rem;
+  margin: 0.25rem 0;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.87rem;
+  color: var(--muted);
+}
+
+label small.hint {
+  display: block;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.error:empty {
+  display: none;
+}
+
+kbd {
+  font: 0.85rem ui-monospace, "Noto Sans Mono", monospace;
+  padding: 0.1rem 0.45rem;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+}
+
+/* A card whose content (a table, a list) goes to its edges. */
+.card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* A row of controls above a list. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: var(--gap) 0;
+}
+
+/* A search field with its icon inside. */
+label.search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 12rem;
+}
+
+label.search .i {
+  position: absolute;
+  left: 0.7rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+label.search input {
+  flex: 1;
+  padding-left: 2.3rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.45rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover {
+  background: var(--bg-2);
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+td.num,
+th.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nothing to show yet, or nothing there. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Messages in the corner: errors stay until closed, the rest go by themselves. */
+.toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: min(24rem, 100% - 2rem);
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem 0.7rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow-pop);
+  animation: toast-in var(--speed) ease-out;
+}
+
+.toast.error {
+  color: var(--fg);
+  border-left-color: var(--danger);
+}
+
+.toast span {
+  flex: 1;
+  padding-top: 0.2rem;
+}
+
+.toast button {
+  min-height: 1.75rem;
+  width: 1.75rem;
+  padding: 0;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(0.5rem); }
+}
+
+/* A small pop-up menu (right click in Files). */
+.menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 12rem;
+  padding: 0.3rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow-pop);
+}
+
+.menu button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 2rem;
+  padding: 0.3rem 0.6rem;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.menu button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.menu hr {
+  margin: 0.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* A dialog over the page. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+  animation: fade-in var(--speed);
+}
+
+.dialog {
+  width: min(26rem, 100% - 2rem);
+  padding: 1.25rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+
+.dialog .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.dialog input {
+  width: 100%;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+/* A progress bar: <div class="track"><div class="fill" style="width: 40%"></div></div> */
+.track {
+  height: 0.5rem;
+  background: var(--bg-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 300ms;
+}
+
+/* Settings → Accessibility → reduce motion, or the system's own setting. */
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

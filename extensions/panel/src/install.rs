@@ -9,6 +9,7 @@ use karakulak_browser::t;
 use leptos::prelude::*;
 use serde::Deserialize;
 
+use crate::ui::{Toasts, icon, icon_dyn};
 use crate::{Battery, run};
 
 /// karakulak-install refuses smaller disks.
@@ -69,6 +70,33 @@ fn valid_name(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// 0 (weak) to 3 (strong): length and kinds of characters.
+fn strength(password: &str) -> u8 {
+    let kinds = [
+        password.chars().any(|c| c.is_lowercase()),
+        password.chars().any(|c| c.is_uppercase()),
+        password.chars().any(|c| c.is_ascii_digit()),
+        password.chars().any(|c| !c.is_alphanumeric()),
+    ]
+    .iter()
+    .filter(|k| **k)
+    .count();
+    let length = password.chars().count();
+    match (length, kinds) {
+        (0..=5, _) => 0,
+        (6..=9, 0..=2) => 1,
+        (6..=9, _) | (10..=13, 0..=2) => 2,
+        _ => 3,
+    }
+}
+
+const STEPS: [(&str, &str, &str); 4] = [
+    ("partition", "Disk hazırlanıyor", "Preparing the disk"),
+    ("copy", "Sistem kopyalanıyor", "Copying the system"),
+    ("configure", "Ayarlar yapılıyor", "Setting up"),
+    ("bootloader", "Açılış ayarlanıyor", "Setting up booting"),
+];
+
 fn step_text(step: &str) -> &'static str {
     match step {
         "partition" => t("Disk hazırlanıyor", "Preparing the disk"),
@@ -117,10 +145,12 @@ pub fn Install() -> impl IntoView {
     let free_space = RwSignal::new(false);
     let encrypt = RwSignal::new(false);
 
-    let problem = move || {
-        if disk.get().is_empty() {
-            Some(t("Bir disk seç.", "Choose a disk."))
-        } else if full_name.get().trim().is_empty() {
+    // The form in three pages: where, you, check and install.
+    let page = RwSignal::new(0usize);
+    let show_password = RwSignal::new(false);
+    let where_problem = move || disk.get().is_empty().then(|| t("Bir disk seç.", "Choose a disk."));
+    let you_problem = move || {
+        if full_name.get().trim().is_empty() {
             Some(t("Adını yaz.", "Enter your name."))
         } else if !valid_name(&user.get()) {
             Some(t("Kullanıcı adı küçük harf ve rakam olmalı.", "The user name takes lowercase letters and digits."))
@@ -130,6 +160,13 @@ pub fn Install() -> impl IntoView {
             Some(t("Şifreler aynı değil.", "The passwords differ."))
         } else if !valid_name(&hostname.get()) {
             Some(t("Bilgisayarın adı küçük harf, rakam ve tire olmalı.", "The computer name takes lowercase letters, digits and dashes."))
+        } else {
+            None
+        }
+    };
+    let problem = move || {
+        if let Some(p) = where_problem().or_else(you_problem) {
+            Some(p)
         } else if !erase.get() {
             Some(if free_space.get() {
                 t("Onayla.", "Confirm.")
@@ -155,7 +192,7 @@ pub fn Install() -> impl IntoView {
     };
 
     let form = move |disks: Vec<Disk>| {
-        let disk_list = disks
+        let disk_list = disks.clone()
             .into_iter()
             .map(|d| {
                 let name = d.name.clone();
@@ -197,16 +234,60 @@ pub fn Install() -> impl IntoView {
                 }
             })
             .collect_view();
+        let chosen_disk = {
+            let disks = disks.clone();
+            move || disks.iter().find(|d| d.name == disk.get()).map(|d| format!("{} ({:.0} GB)", d.model, d.size / 1e9))
+        };
+        let pages = [t("Nereye", "Where"), t("Sen", "You"), t("Kur", "Install")];
+        let steps = pages
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                view! {
+                    <li class:current=move || page.get() == i class:done={move || page.get() > i}>
+                        <span class="dot">{move || if page.get() > i { icon("check").into_any() } else { (i + 1).to_string().into_any() }}</span>
+                        {*name}
+                    </li>
+                }
+            })
+            .collect_view();
+        let kind = move || if show_password.get() { "text" } else { "password" };
+        let meter = move || {
+            let pw = password.get();
+            (!pw.is_empty()).then(|| {
+                let level = strength(&pw);
+                let (text, class) = match level {
+                    0 => (t("Çok zayıf", "Very weak"), "weak"),
+                    1 => (t("Zayıf", "Weak"), "weak"),
+                    2 => (t("İdare eder", "Fair"), "fair"),
+                    _ => (t("Güçlü", "Strong"), "strong"),
+                };
+                view! {
+                    <div class=format!("strength {class}")>
+                        <div class="bars">{(0..4).map(|b| view! { <span class:on=b <= level></span> }).collect_view()}</div>
+                        <small>{text}</small>
+                    </div>
+                }
+            })
+        };
         view! {
+            <ol class="steps">{steps}</ol>
+            <div class="wizard-page" class:hidden=move || page.get() != 0>
             <section class="card">
                 <h2>{t("Nereye", "Where")}</h2>
                 <label>
-                    {t("Bütün disk (diskteki her şey silinir)", "The whole disk (everything on it is erased)")}
+                    <span>
+                        {t("Bütün disk", "The whole disk")}
+                        <small class="hint">{t("Diskteki her şey silinir.", "Everything on it is erased.")}</small>
+                    </span>
                     <input type="radio" name="where" prop:checked=move || !free_space.get()
                         on:change=move |_| { free_space.set(false); disk.set(String::new()); } />
                 </label>
                 <label>
-                    {t("Boş alan, diğer sistemlerin yanına", "Free space, next to other systems")}
+                    <span>
+                        {t("Boş alan, diğer sistemlerin yanına", "Free space, next to other systems")}
+                        <small class="hint">{t("Windows gibi başka bir sistem varsa. Açılışta hangisinin başlayacağını seçersin.", "If another system such as Windows is there. You choose which one starts when the computer starts.")}</small>
+                    </span>
                     <input type="radio" name="where" prop:checked=move || free_space.get()
                         on:change=move |_| { free_space.set(true); disk.set(String::new()); } />
                 </label>
@@ -224,19 +305,22 @@ pub fn Install() -> impl IntoView {
                     <span>
                         {t("Diski şifrele", "Encrypt the disk")}
                         <small class="hint">{t(
-                            "Açılışta aynı şifre sorulur. Şifreyi unutursan dosyalara ulaşılamaz.",
-                            "The same password is asked for while starting. Without it, the files cannot be read.",
+                            "Bilgisayar çalınsa bile dosyalar okunamaz. Açılışta aynı şifre sorulur; şifreyi unutursan dosyalara ulaşılamaz.",
+                            "Files cannot be read even if the computer is stolen. The same password is asked for while starting; without it, the files cannot be read.",
                         )}</small>
                     </span>
                     <input type="checkbox" bind:checked=encrypt />
                 </label>
             </section>
+            </div>
+            <div class="wizard-page" class:hidden=move || page.get() != 1>
             <section class="card">
                 <h2>{t("Sen", "You")}</h2>
                 <label>
                     {t("Adın", "Your name")}
                     <input
                         type="text"
+                        autofocus
                         prop:value=move || full_name.get()
                         on:input=move |ev| {
                             let value = event_target_value(&ev);
@@ -254,14 +338,31 @@ pub fn Install() -> impl IntoView {
                 </label>
                 <label>
                     {t("Şifre", "Password")}
-                    <input type="password" bind:value=password />
+                    <span class="password-field">
+                        <input type=kind autocomplete="new-password" bind:value=password />
+                        <button type="button" class="ghost icon-button"
+                            title=move || if show_password.get() { t("Şifreyi gizle", "Hide password") } else { t("Şifreyi göster", "Show password") }
+                            aria-pressed=move || show_password.get().to_string()
+                            on:click=move |_| show_password.update(|s| *s = !*s)>
+                            {icon_dyn(move || if show_password.get() { "eye-off" } else { "eye" })}
+                        </button>
+                    </span>
                 </label>
+                {meter}
                 <label>
                     {t("Şifre (tekrar)", "Password (again)")}
-                    <input type="password" bind:value=repeat />
+                    <span class="password-field">
+                        <input type=kind autocomplete="new-password" bind:value=repeat />
+                        <span class="icon-button match">
+                            {move || (!repeat.get().is_empty() && repeat.get() == password.get()).then(|| icon("check"))}
+                        </span>
+                    </span>
                 </label>
                 <label>
-                    {t("Bilgisayarın adı", "Computer name")}
+                    <span>
+                        {t("Bilgisayarın adı", "Computer name")}
+                        <small class="hint">{t("Ağdaki diğer cihazlar bu adı görür.", "Other devices on the network see this name.")}</small>
+                    </span>
                     <input type="text" bind:value=hostname />
                 </label>
                 <p class="hint">
@@ -272,43 +373,99 @@ pub fn Install() -> impl IntoView {
                     <a href="settings.html">{t("Ayarlar", "Settings")}</a>
                 </p>
             </section>
+            </div>
+            <div class="wizard-page" class:hidden=move || page.get() != 2>
             <section class="card">
+                <h2>{t("Kontrol et", "Check")}</h2>
+                <table class="keys summary">
+                    <tr><td>{t("Disk", "Disk")}</td><td>{chosen_disk.clone()}</td></tr>
+                    <tr><td>{t("Nereye", "Where")}</td><td>{move || if free_space.get() { t("Boş alana, diğer sistemlerin yanına", "Into the free space, next to other systems") } else { t("Bütün diske", "The whole disk") }}</td></tr>
+                    <tr><td>{t("Şifreleme", "Encryption")}</td><td>{move || if encrypt.get() { t("Açık", "On") } else { t("Kapalı", "Off") }}</td></tr>
+                    <tr><td>{t("Kullanıcı", "User")}</td><td>{move || format!("{} ({})", full_name.get().trim(), user.get())}</td></tr>
+                    <tr><td>{t("Bilgisayarın adı", "Computer name")}</td><td>{move || hostname.get()}</td></tr>
+                </table>
+            </section>
+            <section class="card" class:warning=move || !free_space.get()>
                 <label>
-                    {move || {
-                        let name = disk.get();
-                        if free_space.get() {
-                            t(
-                                "Boş alana kurulacak. Yine de önce önemli dosyalarını yedekle.",
-                                "It goes into the free space. Still, back up important files first.",
-                            )
-                            .to_string()
-                        } else if name.is_empty() {
-                            t("Seçilen diskteki her şey silinecek.", "Everything on the chosen disk will be erased.").to_string()
-                        } else {
-                            format!("{} {name}", t("Her şey silinecek:", "Everything will be erased:"))
-                        }
-                    }}
+                    <span class="confirm-text">
+                        {move || {
+                            let name = disk.get();
+                            if free_space.get() {
+                                t(
+                                    "Boş alana kurulacak. Yine de önce önemli dosyalarını yedekle.",
+                                    "It goes into the free space. Still, back up important files first.",
+                                )
+                                .to_string()
+                            } else {
+                                format!("{} {name}", t("Bu diskteki her şeyin silineceğini anladım:", "I understand that everything on this disk is erased:"))
+                            }
+                        }}
+                    </span>
                     <input type="checkbox" bind:checked=erase />
                 </label>
                 <Show when=move || on_battery.get()>
-                    <p class="hint">{t("Kurmadan önce şarj aletini tak.", "Plug in the charger before installing.")}</p>
+                    <p class="hint warn-line">{icon("plug")}{t("Kurmadan önce şarj aletini tak.", "Plug in the charger before installing.")}</p>
                 </Show>
-                <p class="hint">{move || problem().unwrap_or("")}</p>
-                <button class="danger" disabled=move || problem().is_some() on:click=start>
-                    {t("Kur", "Install")}
-                </button>
             </section>
+            </div>
+            <p class="hint problem">{move || match page.get() {
+                0 => where_problem(),
+                1 => you_problem(),
+                _ => None,
+            }.unwrap_or("")}</p>
+            <div class="wizard-buttons">
+                <Show when={move || page.get() > 0}>
+                    <button on:click=move |_| page.update(|p| *p -= 1)>{icon("arrow-left")}{t("Geri", "Back")}</button>
+                </Show>
+                <span class="spacer"></span>
+                <Show
+                    when=move || page.get() == 2
+                    fallback=move || view! {
+                        <button class="primary"
+                            prop:disabled=move || if page.get() == 0 { where_problem().is_some() } else { you_problem().is_some() }
+                            on:click=move |_| page.update(|p| *p += 1)>
+                            {t("İleri", "Next")}{icon("chevron-right")}
+                        </button>
+                    }
+                >
+                    <button class="primary" class:danger=move || !free_space.get() prop:disabled=move || problem().is_some() on:click=start>
+                        {icon("install")}{t("Kur", "Install")}
+                    </button>
+                </Show>
+            </div>
         }
         .into_any()
     };
 
     let progress = |s: Status| {
         let width = format!("width: {:.0}%", (s.progress * 100.0).clamp(0.0, 100.0));
+        let now = STEPS.iter().position(|(id, ..)| *id == s.step).unwrap_or(0);
+        let list = STEPS
+            .iter()
+            .enumerate()
+            .map(|(i, (_, tr, en))| {
+                let state = if i < now { "done" } else if i == now { "current" } else { "" };
+                view! {
+                    <li class=state>
+                        {match state {
+                            "done" => icon("check").into_any(),
+                            "current" => view! { <span class="spinner small"></span> }.into_any(),
+                            _ => view! { <span class="dot-empty"></span> }.into_any(),
+                        }}
+                        {t(tr, en)}
+                    </li>
+                }
+            })
+            .collect_view();
         view! {
             <section class="card">
-                <p>{step_text(&s.step)}</p>
+                <h2>{step_text(&s.step)}</h2>
                 <div class="track"><div class="fill" style=width></div></div>
-                <p class="hint">{t("Bilgisayarı kapatma. Birkaç dakika sürer.", "Do not turn the computer off. This takes a few minutes.")}</p>
+                <ul class="install-steps">{list}</ul>
+                <p class="hint">{t(
+                    "Bilgisayarı kapatma. Birkaç dakika sürer; bu arada sayfaları gezebilirsin.",
+                    "Do not turn the computer off. This takes a few minutes; you can keep browsing meanwhile.",
+                )}</p>
             </section>
         }
         .into_any()
@@ -317,12 +474,13 @@ pub fn Install() -> impl IntoView {
     let finished = move || {
         view! {
             <section class="card">
+                <div class="done-mark">{icon("check")}</div>
                 <h2>{t("Karakulak kuruldu", "Karakulak is installed")}</h2>
                 <p>{t(
                     "Yeniden başlat, açılırken USB belleği ya da diski çıkar.",
                     "Restart, and remove the USB stick or disc while it starts.",
                 )}</p>
-                <button on:click={move |_| run::<()>("reboot", vec![], set_error, |_| {})}>{t("Yeniden başlat", "Restart")}</button>
+                <button class="primary" on:click={move |_| run::<()>("reboot", vec![], set_error, |_| {})}>{icon("restart")}{t("Yeniden başlat", "Restart")}</button>
             </section>
         }
         .into_any()
@@ -331,7 +489,7 @@ pub fn Install() -> impl IntoView {
     view! {
         <main class="page">
             <h1>{t("Karakulak'ı kur", "Install Karakulak")}</h1>
-            <p class="error" role="alert">{error}</p>
+            <Toasts error set_error />
             {move || {
                 let i = info.get()?;
                 if !i.live {
@@ -343,7 +501,7 @@ pub fn Install() -> impl IntoView {
                     Some(s) => {
                         let message = format!("{}: {}", t("Kurulum olmadı", "The installation failed"), s.error.unwrap_or_default());
                         view! {
-                            <p class="error">{message}</p>
+                            <p class="failed">{icon("alert")}{message}</p>
                             <p class="hint">
                                 {t("Kaydın tamamı için ", "For the full log, run ")}
                                 <a href="terminal.html">{t("Terminal", "Terminal")}</a>

@@ -39,9 +39,22 @@ fn encrypted_disk() -> Option<String> {
     Some(format!("/dev/disk/by-uuid/{uuid}"))
 }
 
-/// `{"encrypted"}`: whether changing the password changes the disk's too.
+/// Put there by the virtual machine images, whose password everyone knows
+/// (see scripts/build-vm-images.sh): the welcome page asks for a new one.
+fn default_password_marker() -> Option<std::path::PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
+    Some(config.join("karakulak/change-password"))
+}
+
+/// `{"encrypted", "default_password"}`: whether changing the password
+/// changes the disk's too, and whether it is still the image's known one.
 pub fn info() -> Value {
-    json!({ "encrypted": encrypted_disk().is_some() })
+    json!({
+        "encrypted": encrypted_disk().is_some(),
+        "default_password": default_password_marker().is_some_and(|m| m.exists()),
+    })
 }
 
 /// Changes the password; on an encrypted system the disk's as well.
@@ -77,6 +90,9 @@ pub fn change_password(old: &str, new: &str) -> Result<Value, String> {
         );
         let _ = std::fs::remove_file(&key);
         result.map_err(|e| format!("the disk password stayed the old one: {e}"))?;
+    }
+    if let Some(marker) = default_password_marker() {
+        let _ = std::fs::remove_file(marker);
     }
     Ok(Value::Null)
 }

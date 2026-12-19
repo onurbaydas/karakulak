@@ -27,7 +27,13 @@ jobs:
           cargo build --release
       - name: Extensions
         working-directory: extensions
-        run: cargo clippy --target wasm32-unknown-unknown --release
+        run: |
+          cargo clippy --target wasm32-unknown-unknown --release
+          # The look is shared: welcome and lock carry copies of the panel's.
+          for ext in welcome lock; do
+            cmp panel/ext/theme.css $ext/ext/theme.css
+            cmp panel/ext/icons.svg $ext/ext/icons.svg
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: karakulakd

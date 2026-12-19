@@ -50,7 +50,7 @@ fn write_message(output: &mut impl Write, msg: &Value) -> io::Result<()> {
 /// until it is added here.
 const GUEST_ALLOWED: &[&str] = &[
     "ping", "session", "battery", "volume", "set-volume", "toggle-mute", "sound-devices", "set-sound-output",
-    "wifi-list", "wifi-connect", "brightness", "set-brightness", "bluetooth", "bluetooth-connect",
+    "wifi-list", "wifi-connect", "wifi-radio", "set-wifi-radio", "brightness", "set-brightness", "bluetooth", "bluetooth-connect",
     "bluetooth-disconnect", "watch", "guest-end", "lock", "unlock", "poweroff", "reboot", "suspend",
     "keyboard-layout", "next-layout", "power-profile",
 ];
