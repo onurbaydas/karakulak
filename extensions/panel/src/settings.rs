@@ -375,7 +375,7 @@ fn TorSettings(on_error: WriteSignal<String>) -> impl IntoView {
             tor.set(s);
             spawn_local(async move {
                 if let Err(e) = set_firefox_proxy(on).await {
-                    on_error.set(format!("{}: {e}", t("Hata", "Error")));
+                    on_error.set(crate::error_message(&e));
                 }
             });
         });
@@ -626,7 +626,7 @@ fn PrivacySettings(on_error: WriteSignal<String>) -> impl IntoView {
         spawn_local(async move {
             match privacy_message(object(&[("level", chosen.clone().into())])).await {
                 Ok(_) => level.set(Some(chosen)),
-                Err(e) => on_error.set(format!("{}: {e}", t("Hata", "Error"))),
+                Err(e) => on_error.set(crate::error_message(&e)),
             }
         });
     };

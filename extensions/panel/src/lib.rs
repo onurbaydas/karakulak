@@ -108,9 +108,35 @@ fn run<T: DeserializeOwned + 'static>(
     spawn_local(async move {
         match send::<T>(cmd, &args).await {
             Ok(result) => done(result),
-            Err(error) => on_error.set(format!("{}: {error}", t("Hata", "Error"))),
+            Err(error) => on_error.set(error_message(&error)),
         }
     });
+}
+
+/// "Hata: ..." for an error from karakulakd, in the page's language when it
+/// is one people can meet; other errors are shown as they are.
+fn error_message(error: &str) -> String {
+    let text = match error {
+        "no Wi-Fi device" => t("Wi-Fi kartı yok", "no Wi-Fi device"),
+        "no Bluetooth adapter" => t("Bluetooth yok", "no Bluetooth adapter"),
+        "password required" => t("Şifre gerekli", "password required"),
+        "invalid password" => t("Geçersiz şifre", "invalid password"),
+        "invalid user name" => t("Geçersiz kullanıcı adı", "invalid user name"),
+        "invalid full name" => t("Geçersiz ad", "invalid full name"),
+        "invalid computer name" => t("Geçersiz bilgisayar adı", "invalid computer name"),
+        "invalid disk" => t("Geçersiz disk", "invalid disk"),
+        "not available in a guest session" => t("Misafir oturumunda kullanılamaz", "not available in a guest session"),
+        "not in Karakulak's compositor" => t("Karakulak'ın ekran yöneticisi çalışmıyor", "not in Karakulak's compositor"),
+        "the monitor refused the brightness" => t("Monitör parlaklık ayarını kabul etmedi", "the monitor refused the brightness"),
+        "the monitor does not answer" => t("Monitör cevap vermiyor", "the monitor does not answer"),
+        "the installation is already running" => t("Kurulum zaten sürüyor", "the installation is already running"),
+        "Karakulak is already installed" => t("Karakulak zaten kurulu", "Karakulak is already installed"),
+        "not a WireGuard file" => t("Bu bir WireGuard dosyası değil", "not a WireGuard file"),
+        "not a Karakulak backup" => t("Bu bir Karakulak yedeği değil", "not a Karakulak backup"),
+        "too large to preview" => t("Önizlemek için çok büyük", "too large to preview"),
+        other => other,
+    };
+    format!("{}: {text}", t("Hata", "Error"))
 }
 
 fn battery_text(battery: &Battery) -> String {
@@ -491,7 +517,7 @@ fn BluetoothSection(on_error: WriteSignal<String>) -> impl IntoView {
                     pair_over_port(path.clone(), move |c| code.set(Some(c)), move |result| {
                         match result {
                             Ok(b) => update(b),
-                            Err(e) => on_error.set(format!("{}: {e}", t("Hata", "Error"))),
+                            Err(e) => on_error.set(error_message(&e)),
                         }
                         found.update(|f| f.retain(|d| d.path != done_path));
                         pairing.set(None);
@@ -684,7 +710,7 @@ fn Panel() -> impl IntoView {
         match send::<Battery>("battery", &[]).await {
             Ok(Some(b)) => set_battery.set(battery_text(&b)),
             Ok(None) => {}
-            Err(e) => set_error.set(format!("{}: {e}", t("Hata", "Error"))),
+            Err(e) => set_error.set(error_message(&e)),
         }
     });
 
