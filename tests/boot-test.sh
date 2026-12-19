@@ -5,6 +5,10 @@
 #
 # Usage: tests/boot-test.sh karakulak.iso [output-dir]
 # Needs: qemu-system-x86_64, xorriso, socat, python3
+#
+# karakulak-tour, in the live system, leads: it opens a page, then connects
+# to 10.0.2.100:7000, which QEMU hands to tests/tour-screenshot.sh, and waits
+# until the screenshot is taken before opening the next one.
 set -e
 
 iso=$(realpath "$1")
@@ -26,7 +30,7 @@ qemu-system-x86_64 $kvm -m 4G -smp 2 \
 	-append "boot=live components username=karakulak hostname=karakulak console=ttyS0 systemd.journald.forward_to_console=1 karakulak.tour" \
 	-cdrom "$iso" \
 	-device virtio-vga -display none \
-	-nic user,model=virtio-net-pci \
+	-nic user,model=virtio-net-pci,guestfwd=tcp:10.0.2.100:7000-cmd:"$(realpath "$(dirname "$0")")/tour-screenshot.sh $work $out" \
 	-serial file:"$out/console.log" \
 	-monitor unix:"$work/monitor.sock",server,nowait \
 	-daemonize -pidfile "$work/qemu.pid"
@@ -74,18 +78,14 @@ wait_for 120 "the compositor to light up a screen" "screen connected"
 # signed extension, native messaging and karakulakd all work.
 expect 120 "Karakulak's panel extension talking to karakulakd" "karakulakd: watching system events"
 
-screenshot() {
-	echo "screendump $work/$1.ppm" | socat - UNIX-CONNECT:"$work/monitor.sock" >/dev/null
-	sleep 2
-	python3 "$(dirname "$0")/check_screen.py" "$work/$1.ppm" "$out/$1.png"
-}
-
-echo "Giving Firefox time to settle..."
-sleep 30
-screenshot screen
-
-# karakulak-tour opens the panel pages one by one; an empty page only warns.
+# karakulak-tour takes the screenshots: the first screen, then every page.
+wait_for 900 "the tour of the panel pages" "karakulak-tour.*done"
+cat "$out/tour.log"
+# The first screen must show something; an empty page only warns.
+if ! grep -qx "screen: shown" "$out/tour.log"; then
+	echo "The first screen stayed blank"
+	exit 1
+fi
 for page in newtab popup files terminal tasks settings help shortcuts report install; do
-	wait_for 120 "the $page page" "karakulak-tour.*showing $page"
-	screenshot "page-$page" || echo "WARNING: the $page page looks empty"
+	grep -qx "page-$page: shown" "$out/tour.log" || echo "WARNING: the $page page looks empty or was not taken"
 done

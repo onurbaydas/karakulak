@@ -1,11 +1,22 @@
-#!/bin/sh
+#!/bin/bash
 # For the boot test (kernel option karakulak.tour): opens each panel page in a
-# new tab and says so in the journal, so the test can take a screenshot of it.
+# new tab and asks the test for a screenshot of it, one page at a time.
+#
+# The test answers at 10.0.2.100:7000, an address QEMU hands to a program on
+# the host (tests/tour-screenshot.sh): send the page's name, wait for "ok".
 #
 # Usage: karakulak-tour <firefox profile> <panel uuid>
 
-# Leave time for the test's screenshot of the first screen.
+# Asks for a screenshot and waits until it is taken. Without the test (the
+# option given by hand) there is nobody to answer: just pause.
+screenshot() {
+	{ printf '%s\n' "$1" >&3 && read -r -t 60 _ <&3; } 2>/dev/null 3<>/dev/tcp/10.0.2.100/7000 ||
+		sleep 15
+}
+
+# Leave Firefox time to settle for the first screen.
 sleep 60
+screenshot screen
 # Started before the compositor, so find its display to reach Firefox.
 for socket in "$XDG_RUNTIME_DIR"/wayland-*; do
 	case "$socket" in *.lock) ;; *) WAYLAND_DISPLAY=$(basename "$socket") ;; esac
@@ -16,7 +27,6 @@ for page in newtab popup files terminal tasks settings help shortcuts report ins
 	timeout 20 firefox --profile "$1" --new-tab "moz-extension://$2/$page.html" 2>&1 | logger -t karakulak-tour
 	sleep 10
 	logger -t karakulak-tour "showing $page"
-	# The test looks at the log every few seconds.
-	sleep 15
+	screenshot "$page"
 done
 logger -t karakulak-tour "done"

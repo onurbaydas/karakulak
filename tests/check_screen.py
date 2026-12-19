@@ -1,7 +1,9 @@
 """Checks that a QEMU screendump shows a user interface, not a blank screen.
 
-Usage: check_screen.py screen.ppm screen.png
+Usage: check_screen.py screen.ppm screen.png [earlier.ppm]
 Writes a PNG copy for people to look at, exits 1 if the screen looks empty.
+With an earlier screendump, also exits 1 while the screen still changes (a
+boot animation); a blinking text cursor is small enough to pass.
 """
 
 import struct
@@ -41,6 +43,15 @@ def main():
     if len(colors) < 20:
         print("the screen looks empty")
         sys.exit(1)
+    if len(sys.argv) > 3:
+        earlier = read_ppm(sys.argv[3])
+        if earlier[:2] != (width, height):
+            print("the screen size changed")
+            sys.exit(1)
+        changed = sum(1 for i in range(0, len(pixels) - 2, 21) if pixels[i : i + 3] != earlier[2][i : i + 3])
+        if changed > len(pixels) // 21 // 200:
+            print(f"the screen still changes ({changed} sampled pixels)")
+            sys.exit(1)
 
 
 main()

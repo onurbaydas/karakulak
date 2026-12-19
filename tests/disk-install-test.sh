@@ -140,12 +140,29 @@ if [ "$variant" = encrypt ]; then
 	done
 fi
 
-# The installed system shows the lock screen (a Firefox page) at start.
+# The installed system shows the lock screen (a Firefox page) at start:
+# wait until the screen shows a user interface that holds still (the boot
+# splash keeps moving), at most 400 seconds.
 echo "Waiting for the installed system to start..."
-sleep 150
+check="$(dirname "$0")/check_screen.py"
+deadline=$(($(date +%s) + 400))
+sleep 30
+while [ "$(date +%s)" -lt "$deadline" ]; do
+	monitor "screendump $work/now.ppm"
+	sleep 2
+	if [ -f "$work/before.ppm" ] &&
+		python3 "$check" "$work/now.ppm" "$work/now.png" "$work/before.ppm" >/dev/null; then
+		break
+	fi
+	mv "$work/now.ppm" "$work/before.ppm"
+	sleep 8
+done
+# Let the page finish drawing, then the screenshot for people to look at.
+sleep 5
 monitor "screendump $work/installed.ppm"
 sleep 2
-python3 "$(dirname "$0")/check_screen.py" "$work/installed.ppm" "$out/installed-$name.png"
+python3 "$check" "$work/installed.ppm" "$out/installed-$name.png"
+echo "Started after $((400 - deadline + $(date +%s))) seconds"
 # A 24-byte pcap is only its header: the system never got as far as the network.
 if [ "$(stat -c %s "$work/net.pcap")" -le 24 ]; then
 	echo "The installed system did not start (no network traffic)"

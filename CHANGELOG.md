@@ -1,7 +1,18 @@
 # Changelog
 
 What changed in each version, for people using Karakulak. The roadmap with
-what is still to come is in [ROADMAP.md](ROADMAP.md) (Turkish).
+what is still to come is in [ROADMAP.en.md](ROADMAP.en.md) (in Turkish:
+[ROADMAP.md](ROADMAP.md)).
+
+## Unreleased
+
+- The install page reads the smallest disk size from the installer, so the
+  two can no longer disagree.
+- The README's build steps now give the same ISO as GitHub Actions.
+- The roadmap in English.
+- Tests: the boot test takes each page's screenshot when the page is shown;
+  the install test waits for the installed system instead of a fixed time;
+  shell scripts are checked with shellcheck; Rust builds are cached.
 
 ## 1.0.0: First release
 

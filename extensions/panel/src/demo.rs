@@ -318,7 +318,7 @@ fn install() -> Value {
         let state = if progress >= 1.0 { "done" } else { "running" };
         json!({ "step": step, "progress": progress.min(1.0), "state": state, "error": null })
     });
-    json!({ "live": true, "disks": disks, "status": status })
+    json!({ "live": true, "min_size": 10_000_000_000u64, "disks": disks, "status": status })
 }
 
 fn files(path: &str) -> Value {

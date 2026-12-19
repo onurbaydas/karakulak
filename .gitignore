@@ -21,7 +21,8 @@ graphify-out/
 daemon/target/
 compositor/target/
 
-# Built by CI
+# Built by CI (and by the README's build steps)
+config/packages.chroot/
 config/includes.chroot/usr/bin/karakulakd
 config/includes.chroot/usr/bin/karakulak-compositor
 

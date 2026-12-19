@@ -74,23 +74,45 @@ asks you to choose your own password.
 
 ## Building
 
-Requires a Debian based host (or container) with root access.
+The same steps as the `compositor`, `deb` and `iso` jobs in
+[.github/workflows/build-iso.yml](.github/workflows/build-iso.yml). It needs
+Debian trixie (or a trixie container) with root access and Rust
+([rustup](https://rustup.rs)).
 
 ```sh
-sudo apt install live-build
+# Build tools and the compositor's libraries
+sudo apt install live-build build-essential pkg-config libudev-dev libseat-dev \
+  libinput-dev libgbm-dev libdisplay-info-dev libxkbcommon-dev libwayland-dev \
+  libegl-dev libpam0g-dev
+
+# karakulakd, the installer and the compositor
 cargo build --release --manifest-path daemon/Cargo.toml
-sudo install -D daemon/target/release/karakulakd config/includes.chroot/usr/bin/karakulakd
+cargo build --release --manifest-path compositor/Cargo.toml
+
+# The karakulak package, installed into the image (and how installed systems
+# get updates). A low version, so released packages replace it.
+scripts/build-deb.sh 0.0.1 config/packages.chroot
+
+# The programs also go into the image directly
+install -D -m 755 daemon/target/release/karakulakd config/includes.chroot/usr/bin/karakulakd
+install -D -m 755 compositor/target/release/karakulak-compositor config/includes.chroot/usr/bin/karakulak-compositor
+
 lb config
 sudo lb build
 ```
 
-The ISO ends up in the repository root. Every push to `main` also builds an ISO
-in GitHub Actions; download it from the run's artifacts.
+The ISO, `live-image-amd64.hybrid.iso`, ends up in the repository root. The
+Firefox extensions are already in the repository, signed by Mozilla
+(`config/includes.chroot/usr/share/karakulak/extensions`); building them
+yourself is described in [extensions/BUILDING.md](extensions/BUILDING.md).
 
-Test it in a VM:
+Every push to `main` also builds an ISO in GitHub Actions; download it from
+the run's artifacts.
+
+Try it in a virtual machine:
 
 ```sh
-qemu-system-x86_64 -enable-kvm -m 4G -cdrom live-image-amd64.hybrid.iso
+./vm.sh live-image-amd64.hybrid.iso
 ```
 
 ## Contributing

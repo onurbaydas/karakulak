@@ -2,6 +2,9 @@
 //! systems. Shared by karakulakd (the install page's disk list) and
 //! karakulak-install (which partitions it).
 
+/// The smallest disk, or free area, Karakulak installs to (bytes).
+pub const MIN_SIZE: u64 = 10_000_000_000;
+
 /// Partitions start on 1 MiB boundaries (in 512-byte sectors).
 pub const ALIGN: u64 = 2048;
 

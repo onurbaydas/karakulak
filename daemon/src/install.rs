@@ -85,10 +85,10 @@ fn installable(tree: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// `{"live", "disks": [{"name", "model", "size", "free", "usb"}], "status"}`
+/// `{"live", "min_size", "disks": [{"name", "model", "size", "free", "usb"}], "status"}`
 pub fn info() -> Result<Value, String> {
     let disks = if is_live() { disks()? } else { vec![] };
-    Ok(json!({ "live": is_live(), "disks": disks, "status": status() }))
+    Ok(json!({ "live": is_live(), "min_size": crate::free_space::MIN_SIZE, "disks": disks, "status": status() }))
 }
 
 /// Starts the installer with the user's choices; `info` shows the progress.
@@ -138,7 +138,7 @@ pub fn start(msg: &Value) -> Result<Value, String> {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
     }
     // Until the installer writes its first status.
-    Ok(json!({ "live": true, "disks": [], "status": { "step": "start", "progress": 0.0, "state": "running" } }))
+    Ok(json!({ "live": true, "min_size": crate::free_space::MIN_SIZE, "disks": [], "status": { "step": "start", "progress": 0.0, "state": "running" } }))
 }
 
 /// `karakulakd --install`: the same request as the page, as JSON on stdin,

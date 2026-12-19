@@ -17,8 +17,19 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            daemon
+            extensions
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config shellcheck
+      # Every shell script in the repository, found by its first line.
+      - name: Shell scripts
+        run: |
+          git ls-files | while read -r f; do
+            if head -n1 "$f" | grep -qE '^#!.*\b(ba|da)?sh\b'; then echo "$f"; fi
+          done | xargs shellcheck
       - name: karakulakd
         working-directory: daemon
         run: |
@@ -70,6 +81,9 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends libseat-dev libinput-dev libgbm-dev \
             libdisplay-info-dev libxkbcommon-dev libwayland-dev libudev-dev libegl-dev libpam0g-dev pkg-config
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: compositor
       - name: Build
         working-directory: compositor
         run: |

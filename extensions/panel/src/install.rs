@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use karakulak_browser::t;
+use karakulak_browser::{t, turkish};
 use leptos::prelude::*;
 use serde::Deserialize;
 
@@ -13,7 +13,6 @@ use crate::ui::{Toasts, icon, icon_dyn};
 use crate::{Battery, run};
 
 /// karakulak-install refuses smaller disks.
-const MIN_SIZE: f64 = 10e9;
 
 #[derive(Clone, Deserialize)]
 struct Disk {
@@ -37,6 +36,8 @@ struct Status {
 #[derive(Clone, Deserialize)]
 struct Info {
     live: bool,
+    /// The smallest disk or free area the installer takes (bytes).
+    min_size: f64,
     disks: Vec<Disk>,
     status: Option<Status>,
 }
@@ -191,13 +192,15 @@ pub fn Install() -> impl IntoView {
         run::<Info>("install-start", args, set_error, move |i| info.set(i));
     };
 
-    let form = move |disks: Vec<Disk>| {
+    let form = move |disks: Vec<Disk>, min: f64| {
+        let gb = format!("{:.0} GB", min / 1e9);
         let disk_list = disks.clone()
             .into_iter()
             .map(|d| {
                 let name = d.name.clone();
+                let gb = gb.clone();
                 let (size, free) = (d.size, d.free);
-                let big_enough = move || if free_space.get() { free >= MIN_SIZE } else { size >= MIN_SIZE };
+                let big_enough = move || if free_space.get() { free >= min } else { size >= min };
                 let label = format!(
                     "{} {} ({:.0} GB{})",
                     d.name,
@@ -207,9 +210,9 @@ pub fn Install() -> impl IntoView {
                 );
                 let room = move || {
                     if !free_space.get() {
-                        (size < MIN_SIZE).then(|| t("10 GB'tan küçük", "Smaller than 10 GB").to_string())
-                    } else if free < MIN_SIZE {
-                        Some(t("10 GB boş alan yok", "No 10 GB of free space").to_string())
+                        (size < min).then(|| if turkish() { format!("{gb}'tan küçük") } else { format!("Smaller than {gb}") })
+                    } else if free < min {
+                        Some(if turkish() { format!("{gb} boş alan yok") } else { format!("No {gb} of free space") })
                     } else {
                         Some(format!("{:.0} GB {}", free / 1e9, t("boş", "free")))
                     }
@@ -508,11 +511,11 @@ pub fn Install() -> impl IntoView {
                                 {t("'de şunu çalıştır: ", ": ")}
                                 <code>"journalctl -u karakulak-install"</code>
                             </p>
-                            {form(i.disks)}
+                            {form(i.disks, i.min_size)}
                         }
                         .into_any()
                     }
-                    None => form(i.disks),
+                    None => form(i.disks, i.min_size),
                 })
             }}
         </main>

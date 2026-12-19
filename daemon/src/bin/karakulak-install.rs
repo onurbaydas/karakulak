@@ -28,7 +28,6 @@ const TARGET: &str = "/mnt/karakulak-install";
 const SOURCE: &str = "/run/live/rootfs/filesystem.squashfs";
 /// The ISO's live folder: kernel, the size of the root, live-only packages.
 const MEDIUM: &str = "/run/live/medium/live";
-const MIN_SIZE: u64 = 10_000_000_000;
 /// The encrypted system, opened under /dev/mapper.
 const CRYPT_NAME: &str = "karakulak_root";
 const EFI_TYPE: &str = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";
@@ -219,7 +218,7 @@ fn partition(request: &Request, uefi: bool) -> Result<Partitions, String> {
     };
     let used: Vec<(u64, u64)> = old_parts.iter().map(|p| (number(&p["start"]), number(&p["size"]))).collect();
     let (start, sectors) = free_space::largest(&used, first, last).ok_or(format!("no free space on {dev}"))?;
-    if sectors * 512 < MIN_SIZE {
+    if sectors * 512 < free_space::MIN_SIZE {
         return Err(format!("{dev}: less than 10 GB free"));
     }
 

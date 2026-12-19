@@ -74,24 +74,45 @@ Kullanıcı adı ve şifre `karakulak`; ilk açılışta hoş geldin sayfası ke
 
 ## Derleme
 
-Root erişimi olan Debian tabanlı bir sistem (ya da container) gerekir.
+Adımlar [.github/workflows/build-iso.yml](.github/workflows/build-iso.yml)
+dosyasındaki `compositor`, `deb` ve `iso` işleriyle aynı. Root erişimi olan
+bir Debian trixie (ya da trixie container'ı) ve Rust ([rustup](https://rustup.rs))
+gerekir.
 
 ```sh
-sudo apt install live-build
+# Derleme araçları ve ekran yöneticisinin kütüphaneleri
+sudo apt install live-build build-essential pkg-config libudev-dev libseat-dev \
+  libinput-dev libgbm-dev libdisplay-info-dev libxkbcommon-dev libwayland-dev \
+  libegl-dev libpam0g-dev
+
+# karakulakd, kurulum programı ve ekran yöneticisi
 cargo build --release --manifest-path daemon/Cargo.toml
-sudo install -D daemon/target/release/karakulakd config/includes.chroot/usr/bin/karakulakd
+cargo build --release --manifest-path compositor/Cargo.toml
+
+# karakulak paketi: imaja kurulur, kurulu sistemler güncellemeleri bununla
+# alır. Sürüm numarası düşük, yayınlanan paketler bunun yerini alsın diye.
+scripts/build-deb.sh 0.0.1 config/packages.chroot
+
+# Programlar imaja doğrudan da girer
+install -D -m 755 daemon/target/release/karakulakd config/includes.chroot/usr/bin/karakulakd
+install -D -m 755 compositor/target/release/karakulak-compositor config/includes.chroot/usr/bin/karakulak-compositor
+
 lb config
 sudo lb build
 ```
 
-ISO, reponun kök dizinine düşer. `main` dalına yapılan her push GitHub
-Actions'ta da ISO üretir. ISO'yu ilgili çalıştırmanın artifact'lerinden
-indirebilirsin.
+ISO (`live-image-amd64.hybrid.iso`) reponun kök dizinine düşer. Firefox
+eklentileri Mozilla'nın imzasıyla zaten repoda
+(`config/includes.chroot/usr/share/karakulak/extensions`). Kendin derlemek
+istersen adımlar [extensions/BUILDING.md](extensions/BUILDING.md) dosyasında.
+
+`main` dalına yapılan her push GitHub Actions'ta da ISO üretir. ISO'yu ilgili
+çalıştırmanın artifact'lerinden indirebilirsin.
 
 Sanal makinede denemek için:
 
 ```sh
-qemu-system-x86_64 -enable-kvm -m 4G -cdrom live-image-amd64.hybrid.iso
+./vm.sh live-image-amd64.hybrid.iso
 ```
 
 ## Katkı

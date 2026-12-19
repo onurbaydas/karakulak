@@ -35,6 +35,8 @@ if [ "$1" = "--setup" ]; then
 fi
 
 if [ -f "$config" ]; then
+	# The keys live outside the repository.
+	# shellcheck source=/dev/null
 	. "$config"
 fi
 if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then

@@ -1,5 +1,7 @@
 # Karakulak Yol Haritası
 
+[English](ROADMAP.en.md)
+
 Kural: Her şey Firefox'un içinde. Tarayıcı dışında arayüz yok.
 
 Her aşama, "Bitti sayılır" maddeleri gerçek bir makinede ya da sanal makinede
@@ -194,6 +196,16 @@ tuşlar, touchpad ve pil uyarısı çalışıyor.
 - [ ] Gerçek donanımda test
 - [x] İlk resmi sürüm (v1.0.0): ISO, OVA ve qcow2 GitHub'da
 - [ ] Duyuru
+
+## v1.0.1 — Bakım
+
+- [x] 10 GB alt sınırı tek yerde; kurulum sayfası onu karakulakd'den okur (#13)
+- [x] README'de derleme adımları CI ile aynı (#15)
+- [x] Yol haritasının İngilizcesi (#16)
+- [x] CI: Rust derlemeleri önbellekte, kabuk betikleri shellcheck'ten geçer (#18, #19)
+- [x] Açılış testinde sırayı test belirler: her ekran görüntüsü kendi sayfasını
+  gösterir (#20)
+- [x] Kurulum testi sabit 150 saniye beklemez, ekranın oturmasını bekler (#21)
 
 ## v1.0 — Kalite: 50 madde
 
