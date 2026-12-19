@@ -4,30 +4,30 @@ Hash: SHA512
 Architectures: amd64
 Codename: trixie
 Components: main
-Date: Sat, 31 Oct 2026 09:28:50 +0000
+Date: Sat, 19 Dec 2026 17:15:04 +0000
 Label: Karakulak
 Origin: Karakulak
 Suite: trixie
 MD5Sum:
- 181deca2ab2ae92a4992341447e1fd3c              142 Release
- 65017cb7f53edc60c6ae8d3257812c67             1388 main/binary-amd64/Packages
- 4faef2b888ce6b8d2261645292f3be8b              868 main/binary-amd64/Packages.gz
+ 8631696c63666c98da54600c45989f08              142 Release
+ 7c66f2d69a6a295c992b93e30d4f4277             2836 main/binary-amd64/Packages
+ 1d77127e776560bcb7f646fd18e99664             1113 main/binary-amd64/Packages.gz
 SHA1:
- 2771f146569154efef62b9591f2df944b5783875              142 Release
- 136f9c8d7ee7bf3fc1f4daabc9cb104f5f8cf368             1388 main/binary-amd64/Packages
- 3b925ab85c049de65305f52d5564a469f1b06d69              868 main/binary-amd64/Packages.gz
+ a69d5b1a839ee8913119876c9ac2ff3fdcc4dd34              142 Release
+ f1710f9c514e2b0005fffcd73191f1cb57352ef2             2836 main/binary-amd64/Packages
+ a91c5c709eaba541828ce2969245f828191cd09b             1113 main/binary-amd64/Packages.gz
 SHA256:
- a71b7bd57fbb39ef5e28bc2fc54681076a7c6e433362b263c1047dd8dbef7899              142 Release
- a3e67b326212a8a1e9a8a619c0f3a90b988d2ae4ea9523bb51d4540a8b912c80             1388 main/binary-amd64/Packages
- e58c1ee61d71d1cf966b57d4ef4d806113d4e1e80bba9520a1ee88626241ec2e              868 main/binary-amd64/Packages.gz
+ 0c392381df95a3049dab3cecbcd276b971f6392ecfccd24180664957eafd53bd              142 Release
+ 524b8d7a0cfbd05fae8496cbd55743808edb5b547f0da7db009ccd6ab3f6d754             2836 main/binary-amd64/Packages
+ 28514bb353428dc9c905f9a0769cd6eb173eedb6ad797dcf15b7f14db094b3e2             1113 main/binary-amd64/Packages.gz
 SHA512:
- bccf8cd982b4b793487c683980809813be345a3b41330118751d10ab27460f3059881fef406ef6cf40708ec105e7ada43467de48560d310d768573cffc2b00f0              142 Release
- 0bdd3917e6c1ef98d6b0b6e1a5bbccbec353a9a0acd9c85d8a37a49dbde51523a1953689e0c2a7e32b1641e19cb6058a9347993b59ba46e1ea45a16f1663c27b             1388 main/binary-amd64/Packages
- 5decd6d4002b0b33334137ff2df96fdf08d38d1ca8526c9661e7861ef6e04a740ecfb4f9989f1a7e6e054d859c959f38b20a89b7172e44b1e416758872e8ad39              868 main/binary-amd64/Packages.gz
+ a0e1395c3d72a9ddf474fbe7a79b7ffa0ac5dbdcefa2ec13f158d708b3e1fe590c9021bd387678fc14ca7fb15ccfe143edddefa317b13f7df51457eda814719d              142 Release
+ 42c684fcf9500e0727bfca2556b69eb7136d98623221b91204468e44759977cf8400837ea711983b2938c0e7934563675c6e3c3b33d1bcea48d422274f28d3d3             2836 main/binary-amd64/Packages
+ f9da77861a32e44cf0db421764b608c44ceeebd8dd99d45003904696c48dfaae0fbeadf3ca94b7a25067c94887b9f3bab24689430625ee92a74ac10b87a0d37b             1113 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQTtL0SVRcXxMMDKXRxIZziefBdD+wUCauW00gAKCRBIZziefBdD
-+yXPAP0XUT88HXqIjFgOaPHnaPomnQK/NywHTpZrN2oVHCHo8gEA3ukaar0qTWrS
-tVwFgrMZ+++/bosM9McyI0iBQFczPAo=
-=1bmP
+iHUEARYKAB0WIQTtL0SVRcXxMMDKXRxIZziefBdD+wUCaya7mAAKCRBIZziefBdD
++w7TAQDZ7k4vjfZl9eQ7+TxPk1Ch9e9mZwg1CGMpLZWF77pYfwD/QXnFQFOTG6py
+X36T42MJijaQvAYlgL0NydAnHrWMhgI=
+=H2Ui
 -----END PGP SIGNATURE-----
