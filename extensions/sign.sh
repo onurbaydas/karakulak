@@ -83,6 +83,7 @@ submit() {
 		echo "Signed: $name"
 	else
 		echo "Not signed yet: $name (upload failed or still in review; see the message above)" >&2
+		failed="$failed $name"
 	fi
 	rm -r "$tmp"
 }
@@ -115,10 +116,16 @@ sign_one() {
 }
 
 mkdir -p "$out"
+failed=""
 if [ -n "$1" ]; then
 	sign_one "$1"
 else
 	for manifest in "$root"/extensions/*/ext/manifest.json; do
 		sign_one "$(basename "$(dirname "$(dirname "$manifest")")")"
 	done
+fi
+# The ones that did get signed are in place; still say that some did not.
+if [ -n "$failed" ]; then
+	echo "Not signed:$failed" >&2
+	exit 1
 fi

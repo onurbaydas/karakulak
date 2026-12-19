@@ -24,6 +24,22 @@ jobs:
             extensions
       - name: System libraries
         run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config shellcheck
+      # A release carries the signed extensions in the repository: if one is
+      # older than its source (Mozilla has not signed it yet), the release
+      # would ship the old one. Sign first (run the workflow by hand), then tag.
+      - name: Signed extensions are current
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          for manifest in extensions/*/ext/manifest.json; do
+            name=$(basename "$(dirname "$(dirname "$manifest")")")
+            want=$(jq -r .version "$manifest")
+            have=$(unzip -p "config/includes.chroot/usr/share/karakulak/extensions/$name.xpi" manifest.json | jq -r .version)
+            if [ "$want" != "$have" ]; then
+              echo "::error::$name $want is not signed yet (the image has $have)"
+              old=1
+            fi
+          done
+          exit "${old:-0}"
       # Every shell script in the repository, found by its first line.
       - name: Shell scripts
         run: |
@@ -126,7 +142,9 @@ jobs:
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: extensions/sign.sh
 
+      # Also when some extension failed: the others are signed and kept.
       - name: Commit signed extensions
+        if: ${{ !cancelled() }}
         run: |
           git add config/includes.chroot/usr/share/karakulak/extensions
           if git diff --cached --quiet; then
