@@ -4,12 +4,16 @@
 //! docs/adr/0014-installer-in-the-browser.md.
 //!
 //! The request (deleted once read):
-//!   {"disk": "sda", "user", "fullname", "password", "hostname", "groups": [..]}
+//!   {"disk": "sda", "user", "fullname", "password", "hostname", "groups": [..],
+//!    "free_space": bool, "encrypt": bool}
 //! Progress goes to /run/karakulak-install.json for karakulakd to read:
 //!   {"step", "progress": 0..1, "state": "running" | "done" | "failed", "error"}
 //!
-//! The whole disk is erased: GPT with an EFI partition (UEFI) or a BIOS boot
-//! partition, and the rest for the system (ext4).
+//! Either the whole disk is erased (GPT with an EFI partition on UEFI or a
+//! BIOS boot partition), or the system goes into the largest free area next
+//! to the partitions there are, which stay untouched; an EFI partition that
+//! is already there is shared. Encrypted: a /boot partition, and the system
+//! in LUKS2 with the user's password, asked for while starting.
 
 use serde_json::{Value, json};
 use std::fs;
@@ -25,6 +29,13 @@ const SOURCE: &str = "/run/live/rootfs/filesystem.squashfs";
 /// The ISO's live folder: kernel, the size of the root, live-only packages.
 const MEDIUM: &str = "/run/live/medium/live";
 const MIN_SIZE: u64 = 10_000_000_000;
+/// The encrypted system, opened under /dev/mapper.
+const CRYPT_NAME: &str = "karakulak_root";
+const EFI_TYPE: &str = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";
+const BIOS_BOOT_TYPE: &str = "21686148-6449-6E6F-744E-656564454649";
+
+#[path = "../free_space.rs"]
+mod free_space;
 
 fn set_status(step: &str, progress: f64, state: &str, error: Option<&str>) {
     let status = json!({ "step": step, "progress": progress, "state": state, "error": error });
@@ -72,6 +83,8 @@ struct Request {
     password: String,
     hostname: String,
     groups: Vec<String>,
+    free_space: bool,
+    encrypt: bool,
 }
 
 fn valid_name(name: &str, max: usize) -> bool {
@@ -98,6 +111,8 @@ fn read_request(path: &str) -> Result<Request, String> {
             .flatten()
             .filter_map(|g| g.as_str().map(String::from))
             .collect(),
+        free_space: value["free_space"] == true,
+        encrypt: value["encrypt"] == true,
     };
     if request.disk.is_empty() || !request.disk.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err("invalid disk".into());
@@ -117,13 +132,9 @@ fn read_request(path: &str) -> Result<Request, String> {
     Ok(request)
 }
 
-/// Refuses disks that are too small or in use, such as the live medium.
+/// Refuses disks that are in use, such as the live medium.
 fn check_disk(disk: &str) -> Result<(), String> {
     let dev = format!("/dev/{disk}");
-    let size: u64 = run("blockdev", &["--getsize64", &dev])?.trim().parse().map_err(|_| "unknown disk size")?;
-    if size < MIN_SIZE {
-        return Err(format!("{dev} is smaller than 10 GB"));
-    }
     let mounts = run("lsblk", &["-n", "-r", "-o", "MOUNTPOINTS", &dev])?;
     if mounts.lines().any(|l| !l.trim().is_empty()) {
         return Err(format!("{dev} is in use (mounted)"));
@@ -131,13 +142,157 @@ fn check_disk(disk: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// /dev/sda1, /dev/nvme0n1p1
-fn partition(disk: &str, n: u32) -> String {
-    if disk.ends_with(|c: char| c.is_ascii_digit()) {
-        format!("/dev/{disk}p{n}")
-    } else {
-        format!("/dev/{disk}{n}")
+/// The disk's partition table, as `sfdisk --json` gives it.
+fn table(dev: &str) -> Result<Value, String> {
+    let json = run("sfdisk", &["--json", dev])?;
+    let value: Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    Ok(value["partitiontable"].clone())
+}
+
+/// The partitions to make, in order: (size in sectors or None for the rest,
+/// sfdisk type, what it is for).
+fn layout(uefi: bool, efi_exists: bool, gpt: bool, encrypt: bool) -> Vec<(Option<u64>, &'static str, Part)> {
+    const MIB: u64 = 2048;
+    let mut parts = Vec::new();
+    if uefi && !efi_exists {
+        parts.push((Some(512 * MIB), "U", Part::Efi));
+    } else if !uefi && gpt {
+        parts.push((Some(MIB), BIOS_BOOT_TYPE, Part::BiosBoot));
     }
+    if encrypt {
+        parts.push((Some(1024 * MIB), "L", Part::Boot));
+    }
+    parts.push((None, "L", Part::Root));
+    parts
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Part {
+    Efi,
+    BiosBoot,
+    Boot,
+    Root,
+}
+
+/// Where the new system lives: partitions by device name.
+struct Partitions {
+    efi: Option<String>,
+    /// The EFI partition was made here, and needs a file system.
+    new_efi: bool,
+    boot: Option<String>,
+    root: String,
+}
+
+/// Erases the disk, or fills its largest free area; returns the partitions.
+fn partition(request: &Request, uefi: bool) -> Result<Partitions, String> {
+    let dev = format!("/dev/{}", request.disk);
+    let disk_sectors: u64 = run("blockdev", &["--getsz", &dev])?.trim().parse().map_err(|_| "unknown disk size")?;
+
+    let (old, gpt) = if request.free_space {
+        let old = table(&dev).map_err(|_| format!("{dev} has no partition table"))?;
+        let gpt = old["label"] == "gpt";
+        (Some(old), gpt)
+    } else {
+        run("wipefs", &["-a", &dev])?;
+        (None, true)
+    };
+    let old_parts: Vec<Value> = old.as_ref().and_then(|t| t["partitions"].as_array().cloned()).unwrap_or_default();
+    let number = |v: &Value| v.as_u64().unwrap_or(0);
+    let efi_existing = uefi
+        .then(|| {
+            old_parts
+                .iter()
+                .find(|p| p["type"].as_str().is_some_and(|t| t.eq_ignore_ascii_case(EFI_TYPE) || t == "ef"))
+                .and_then(|p| p["node"].as_str().map(String::from))
+        })
+        .flatten();
+
+    // The area to fill: (first sector, sectors).
+    let (first, last) = match &old {
+        Some(t) if gpt => (number(&t["firstlba"]).max(free_space::ALIGN), number(&t["lastlba"])),
+        _ if gpt => (free_space::ALIGN, disk_sectors.saturating_sub(34)),
+        _ => (free_space::ALIGN, disk_sectors.saturating_sub(1)),
+    };
+    let used: Vec<(u64, u64)> = old_parts.iter().map(|p| (number(&p["start"]), number(&p["size"]))).collect();
+    let (start, sectors) = free_space::largest(&used, first, last).ok_or(format!("no free space on {dev}"))?;
+    if sectors * 512 < MIN_SIZE {
+        return Err(format!("{dev}: less than 10 GB free"));
+    }
+
+    let parts = layout(uefi, efi_existing.is_some(), gpt, request.encrypt);
+    let mut script = if request.free_space { String::new() } else { "label: gpt\n".to_string() };
+    let mut at = start;
+    let mut starts = Vec::new();
+    for (size, kind, part) in &parts {
+        match size {
+            Some(size) => script += &format!("start={at}, size={size}, type={kind}\n"),
+            None => script += &format!("start={at}, size={}, type={kind}\n", start + sectors - at),
+        }
+        starts.push((at, *part));
+        at += size.unwrap_or(0);
+    }
+    let mut args = vec!["--wipe-partitions", "always"];
+    if request.free_space {
+        args.push("--append");
+    } else {
+        args.extend(["--wipe", "always"]);
+    }
+    args.push(&dev);
+    let mut sfdisk = Command::new("sfdisk")
+        .args(&args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    sfdisk.stdin.take().unwrap().write_all(script.as_bytes()).map_err(|e| e.to_string())?;
+    let output = sfdisk.wait_with_output().map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        let error = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("could not partition {dev}: {}", error.lines().last().unwrap_or("")));
+    }
+    run("udevadm", &["settle"])?;
+
+    // The new partitions' names, found by where they start.
+    let new = table(&dev)?;
+    let node = |want: Part| -> Option<String> {
+        let (at, _) = starts.iter().find(|(_, p)| *p == want)?;
+        new["partitions"]
+            .as_array()?
+            .iter()
+            .find(|p| number(&p["start"]) == *at)
+            .and_then(|p| p["node"].as_str().map(String::from))
+    };
+    let new_efi = node(Part::Efi);
+    Ok(Partitions {
+        new_efi: new_efi.is_some(),
+        efi: new_efi.or(efi_existing),
+        boot: node(Part::Boot),
+        root: node(Part::Root).ok_or("the new partition is missing")?,
+    })
+}
+
+/// Formats the system partition as LUKS2 with `password` and opens it;
+/// returns the opened device.
+fn encrypt(dev: &str, password: &str) -> Result<String, String> {
+    for args in [
+        vec!["luksFormat", "--type", "luks2", "--batch-mode", "--key-file", "-", dev],
+        vec!["open", "--key-file", "-", dev, CRYPT_NAME],
+    ] {
+        let mut cryptsetup = Command::new("cryptsetup")
+            .args(&args)
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("cryptsetup: {e}"))?;
+        // No newline: typed at boot, the password has none either.
+        cryptsetup.stdin.take().unwrap().write_all(password.as_bytes()).map_err(|e| e.to_string())?;
+        let output = cryptsetup.wait_with_output().map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            return Err(format!("cryptsetup {}: {}", args[0], String::from_utf8_lossy(&output.stderr).trim()));
+        }
+    }
+    Ok(format!("/dev/mapper/{CRYPT_NAME}"))
 }
 
 fn uuid(dev: &str) -> Result<String, String> {
@@ -261,9 +416,19 @@ fn write(path: &str, text: &str) -> Result<(), String> {
     fs::write(target(path), text).map_err(|e| format!("{path}: {e}"))
 }
 
-fn configure(request: &Request, efi: Option<&str>, root: &str) -> Result<(), String> {
+fn configure(request: &Request, parts: &Partitions, root: &str) -> Result<(), String> {
     let mut fstab = format!("UUID={} / ext4 errors=remount-ro 0 1\n", uuid(root)?);
-    if let Some(efi) = efi {
+    if let Some(boot) = &parts.boot {
+        fstab += &format!("UUID={} /boot ext4 defaults 0 2\n", uuid(boot)?);
+    }
+    if request.encrypt {
+        // Asked for while starting (Plymouth); the keyboard layout comes along.
+        write("etc/crypttab", &format!("{CRYPT_NAME} UUID={} none luks,discard\n", uuid(&parts.root)?))?;
+        let conf = "etc/initramfs-tools/initramfs.conf";
+        let text = fs::read_to_string(target(conf)).map_err(|e| format!("{conf}: {e}"))?;
+        write(conf, &text.replace("KEYMAP=n", "KEYMAP=y"))?;
+    }
+    if let Some(efi) = &parts.efi {
         fstab += &format!("UUID={} /boot/efi vfat umask=0077 0 1\n", uuid(efi)?);
     }
     write("etc/fstab", &fstab)?;
@@ -311,28 +476,40 @@ fn configure(request: &Request, efi: Option<&str>, root: &str) -> Result<(), Str
     write(autologin, &text)
 }
 
-fn install_bootloader(disk: &str, uefi: bool, kernel: &str) -> Result<(), String> {
+fn install_bootloader(disk: &str, uefi: bool, kernel: &str, next_to_others: bool) -> Result<(), String> {
+    // Next to other systems the menu shows, with them in it.
+    let menu = if next_to_others {
+        "GRUB_TIMEOUT=5\nGRUB_TIMEOUT_STYLE=menu\nGRUB_DISABLE_OS_PROBER=false\n"
+    } else {
+        "GRUB_TIMEOUT=2\nGRUB_TIMEOUT_STYLE=hidden\n"
+    };
     write(
         "etc/default/grub",
-        "GRUB_DEFAULT=0\nGRUB_TIMEOUT=2\nGRUB_TIMEOUT_STYLE=hidden\nGRUB_DISTRIBUTOR=Karakulak\n\
-         GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\"\nGRUB_CMDLINE_LINUX=\"\"\n",
+        &format!(
+            "GRUB_DEFAULT=0\n{menu}GRUB_DISTRIBUTOR=Karakulak\n\
+             GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\"\nGRUB_CMDLINE_LINUX=\"\"\n"
+        ),
     )?;
     if uefi {
         // "debian": the signed GRUB looks for its configuration there (Secure
         // Boot). The extra copy in EFI/BOOT boots even when the firmware
-        // forgets its boot entries.
-        let args = [
+        // forgets its boot entries; next to other systems it stays theirs.
+        let mut args = vec![
             "grub-install",
             "--target=x86_64-efi",
             "--efi-directory=/boot/efi",
             "--bootloader-id=debian",
             "--uefi-secure-boot",
-            "--force-extra-removable",
         ];
+        if !next_to_others {
+            args.push("--force-extra-removable");
+        }
         if in_target(&args).is_err() {
-            // Some firmware refuses new boot entries.
-            let mut args = args.to_vec();
+            // Some firmware refuses new boot entries: then only EFI/BOOT boots.
             args.push("--no-nvram");
+            if next_to_others {
+                args.push("--force-extra-removable");
+            }
             in_target(&args)?;
         }
     } else {
@@ -347,51 +524,40 @@ fn install_bootloader(disk: &str, uefi: bool, kernel: &str) -> Result<(), String
 
 fn install(request: &Request) -> Result<(), String> {
     let uefi = Path::new("/sys/firmware/efi").exists();
-    let dev = format!("/dev/{}", request.disk);
     check_disk(&request.disk)?;
 
     step("partition", 0.0);
-    let layout = if uefi {
-        "label: gpt\nsize=512MiB, type=U\ntype=L\n"
-    } else {
-        "label: gpt\nsize=1MiB, type=21686148-6449-6E6F-744E-656564454649\ntype=L\n"
-    };
-    run("wipefs", &["-a", &dev])?;
-    let mut sfdisk = Command::new("sfdisk")
-        .args(["--wipe", "always", "--wipe-partitions", "always", &dev])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    sfdisk.stdin.take().unwrap().write_all(layout.as_bytes()).map_err(|e| e.to_string())?;
-    if !sfdisk.wait().map_err(|e| e.to_string())?.success() {
-        return Err(format!("could not partition {dev}"));
-    }
-    run("udevadm", &["settle"])?;
-    let efi = uefi.then(|| partition(&request.disk, 1));
-    let root = partition(&request.disk, 2);
-    if let Some(efi) = &efi {
+    let parts = partition(request, uefi)?;
+    if let (Some(efi), true) = (&parts.efi, parts.new_efi) {
         run("mkfs.fat", &["-F", "32", "-n", "EFI", efi])?;
     }
+    if let Some(boot) = &parts.boot {
+        run("mkfs.ext4", &["-F", "-q", "-L", "boot", boot])?;
+    }
+    let root = if request.encrypt { encrypt(&parts.root, &request.password)? } else { parts.root.clone() };
     run("mkfs.ext4", &["-F", "-q", "-L", "Karakulak", &root])?;
     fs::create_dir_all(TARGET).map_err(|e| e.to_string())?;
     run("mount", &[&root, TARGET])?;
+    if let Some(boot) = &parts.boot {
+        fs::create_dir_all(target("boot")).map_err(|e| e.to_string())?;
+        run("mount", &[boot, target("boot").to_str().unwrap()])?;
+    }
 
     step("copy", 0.05);
     copy_system()?;
 
     step("configure", 0.8);
-    if let Some(efi) = &efi {
+    if let Some(efi) = &parts.efi {
         fs::create_dir_all(target("boot/efi")).map_err(|e| e.to_string())?;
         run("mount", &[efi, target("boot/efi").to_str().unwrap()])?;
     }
     mount_system_dirs()?;
     let kernel = install_kernel()?;
     remove_live_packages()?;
-    configure(request, efi.as_deref(), &root)?;
+    configure(request, &parts, &root)?;
 
     step("bootloader", 0.9);
-    install_bootloader(&request.disk, uefi, &kernel)?;
+    install_bootloader(&request.disk, uefi, &kernel, request.free_space)?;
     run("sync", &[])?;
     Ok(())
 }
@@ -404,6 +570,9 @@ fn main() {
     let result = read_request(&path).and_then(|request| install(&request));
     if Path::new(TARGET).exists() {
         let _ = run("umount", &["-R", TARGET]);
+    }
+    if Path::new(&format!("/dev/mapper/{CRYPT_NAME}")).exists() {
+        let _ = run("cryptsetup", &["close", CRYPT_NAME]);
     }
     match result {
         Ok(()) => {
@@ -423,11 +592,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn partition_names() {
-        assert_eq!(partition("sda", 1), "/dev/sda1");
-        assert_eq!(partition("vda", 2), "/dev/vda2");
-        assert_eq!(partition("nvme0n1", 2), "/dev/nvme0n1p2");
-        assert_eq!(partition("mmcblk0", 1), "/dev/mmcblk0p1");
+    fn layouts() {
+        let kinds = |l: Vec<(Option<u64>, &str, Part)>| l.into_iter().map(|(_, _, p)| p).collect::<Vec<_>>();
+        // Whole disk.
+        assert_eq!(kinds(layout(true, false, true, false)), [Part::Efi, Part::Root]);
+        assert_eq!(kinds(layout(false, false, true, false)), [Part::BiosBoot, Part::Root]);
+        assert_eq!(kinds(layout(true, false, true, true)), [Part::Efi, Part::Boot, Part::Root]);
+        // Next to Windows: its EFI partition is shared; an MBR disk needs no BIOS boot partition.
+        assert_eq!(kinds(layout(true, true, true, false)), [Part::Root]);
+        assert_eq!(kinds(layout(false, false, false, true)), [Part::Boot, Part::Root]);
     }
 
     #[test]

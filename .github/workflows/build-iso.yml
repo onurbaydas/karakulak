@@ -222,7 +222,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf xorriso socat
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf xorriso socat fdisk dosfstools
           sudo chmod 666 /dev/kvm || true
       - name: Boot test
         run: tests/boot-test.sh *.iso boot-test
@@ -230,6 +230,10 @@ jobs:
         run: tests/disk-install-test.sh *.iso boot-test bios
       - name: Install test (UEFI)
         run: tests/disk-install-test.sh *.iso boot-test uefi
+      - name: Install test (UEFI, next to another system)
+        run: tests/disk-install-test.sh *.iso boot-test uefi free
+      - name: Install test (UEFI, encrypted)
+        run: tests/disk-install-test.sh *.iso boot-test uefi encrypt
       - uses: actions/upload-artifact@v7
         if: always()
         with:

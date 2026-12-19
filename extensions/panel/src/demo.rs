@@ -248,8 +248,8 @@ pub fn reply(cmd: &str, args: &[(&str, JsValue)]) -> Result<Value, String> {
 /// The installer pretends to take half a minute.
 fn install() -> Value {
     let disks = json!([
-        { "name": "nvme0n1", "model": "Samsung SSD 980", "size": 512e9, "usb": false },
-        { "name": "sdb", "model": "SanDisk Ultra", "size": 16e9, "usb": true },
+        { "name": "nvme0n1", "model": "Samsung SSD 980", "size": 512e9, "free": 120e9, "usb": false },
+        { "name": "sdb", "model": "SanDisk Ultra", "size": 16e9, "free": 0, "usb": true },
     ]);
     let status = state()["install"].as_u64().map(|started| {
         let progress = (now() - started) as f64 / 30.0;

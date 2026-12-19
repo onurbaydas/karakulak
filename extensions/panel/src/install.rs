@@ -1,6 +1,7 @@
-//! Installer page (install.html), on the live system: pick a disk, a name and
-//! a password; karakulakd's root installer does the rest. Language, keyboard
-//! and time zone are carried over from Settings.
+//! Installer page (install.html), on the live system: pick a disk (all of it,
+//! or its free space next to other systems), a name and a password, and
+//! whether to encrypt; karakulakd's root installer does the rest. Language,
+//! keyboard and time zone are carried over from Settings.
 
 use std::time::Duration;
 
@@ -18,6 +19,9 @@ struct Disk {
     name: String,
     model: String,
     size: f64,
+    /// The largest unpartitioned area.
+    #[serde(default)]
+    free: f64,
     usb: bool,
 }
 
@@ -109,6 +113,9 @@ pub fn Install() -> impl IntoView {
     let repeat = RwSignal::new(String::new());
     let hostname = RwSignal::new("karakulak".to_string());
     let erase = RwSignal::new(false);
+    // Next to other systems, in the disk's free space, instead of all of it.
+    let free_space = RwSignal::new(false);
+    let encrypt = RwSignal::new(false);
 
     let problem = move || {
         if disk.get().is_empty() {
@@ -124,7 +131,11 @@ pub fn Install() -> impl IntoView {
         } else if !valid_name(&hostname.get()) {
             Some(t("Bilgisayarın adı küçük harf, rakam ve tire olmalı.", "The computer name takes lowercase letters, digits and dashes."))
         } else if !erase.get() {
-            Some(t("Diskin silineceğini onayla.", "Confirm that the disk will be erased."))
+            Some(if free_space.get() {
+                t("Onayla.", "Confirm.")
+            } else {
+                t("Diskin silineceğini onayla.", "Confirm that the disk will be erased.")
+            })
         } else {
             None
         }
@@ -137,6 +148,8 @@ pub fn Install() -> impl IntoView {
             ("user", user.get_untracked().into()),
             ("password", password.get_untracked().into()),
             ("hostname", hostname.get_untracked().into()),
+            ("free_space", free_space.get_untracked().into()),
+            ("encrypt", encrypt.get_untracked().into()),
         ];
         run::<Info>("install-start", args, set_error, move |i| info.set(i));
     };
@@ -146,7 +159,8 @@ pub fn Install() -> impl IntoView {
             .into_iter()
             .map(|d| {
                 let name = d.name.clone();
-                let big_enough = d.size >= MIN_SIZE;
+                let (size, free) = (d.size, d.free);
+                let big_enough = move || if free_space.get() { free >= MIN_SIZE } else { size >= MIN_SIZE };
                 let label = format!(
                     "{} {} ({:.0} GB{})",
                     d.name,
@@ -154,16 +168,25 @@ pub fn Install() -> impl IntoView {
                     d.size / 1e9,
                     if d.usb { ", USB" } else { "" }
                 );
+                let room = move || {
+                    if !free_space.get() {
+                        (size < MIN_SIZE).then(|| t("10 GB'tan küçük", "Smaller than 10 GB").to_string())
+                    } else if free < MIN_SIZE {
+                        Some(t("10 GB boş alan yok", "No 10 GB of free space").to_string())
+                    } else {
+                        Some(format!("{:.0} GB {}", free / 1e9, t("boş", "free")))
+                    }
+                };
                 view! {
                     <label>
                         <span>
                             {label}
-                            {(!big_enough).then(|| view! { <small class="hint">{t("10 GB'tan küçük", "Smaller than 10 GB")}</small> })}
+                            {move || room().map(|text| view! { <small class="hint">{text}</small> })}
                         </span>
                         <input
                             type="radio"
                             name="disk"
-                            disabled=!big_enough
+                            disabled=move || !big_enough()
                             prop:checked=move || disk.get() == name
                             on:change={
                                 let name = d.name.clone();
@@ -176,8 +199,37 @@ pub fn Install() -> impl IntoView {
             .collect_view();
         view! {
             <section class="card">
+                <h2>{t("Nereye", "Where")}</h2>
+                <label>
+                    {t("Bütün disk (diskteki her şey silinir)", "The whole disk (everything on it is erased)")}
+                    <input type="radio" name="where" prop:checked=move || !free_space.get()
+                        on:change=move |_| { free_space.set(false); disk.set(String::new()); } />
+                </label>
+                <label>
+                    {t("Boş alan, diğer sistemlerin yanına", "Free space, next to other systems")}
+                    <input type="radio" name="where" prop:checked=move || free_space.get()
+                        on:change=move |_| { free_space.set(true); disk.set(String::new()); } />
+                </label>
+                <Show when=move || free_space.get()>
+                    <p class="hint">{t(
+                        "Diskteki bölümlere dokunulmaz. Yer yoksa önce Windows'ta Disk Yönetimi'nden bir bölümü küçült.",
+                        "Partitions on the disk stay as they are. Without room, first shrink a partition in Windows' Disk Management.",
+                    )}</p>
+                </Show>
+            </section>
+            <section class="card">
                 <h2>{t("Disk", "Disk")}</h2>
                 {disk_list}
+                <label>
+                    <span>
+                        {t("Diski şifrele", "Encrypt the disk")}
+                        <small class="hint">{t(
+                            "Açılışta aynı şifre sorulur. Şifreyi unutursan dosyalara ulaşılamaz.",
+                            "The same password is asked for while starting. Without it, the files cannot be read.",
+                        )}</small>
+                    </span>
+                    <input type="checkbox" bind:checked=encrypt />
+                </label>
             </section>
             <section class="card">
                 <h2>{t("Sen", "You")}</h2>
@@ -224,7 +276,13 @@ pub fn Install() -> impl IntoView {
                 <label>
                     {move || {
                         let name = disk.get();
-                        if name.is_empty() {
+                        if free_space.get() {
+                            t(
+                                "Boş alana kurulacak. Yine de önce önemli dosyalarını yedekle.",
+                                "It goes into the free space. Still, back up important files first.",
+                            )
+                            .to_string()
+                        } else if name.is_empty() {
                             t("Seçilen diskteki her şey silinecek.", "Everything on the chosen disk will be erased.").to_string()
                         } else {
                             format!("{} {name}", t("Her şey silinecek:", "Everything will be erased:"))

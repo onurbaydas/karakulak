@@ -26,7 +26,7 @@ fn status() -> Value {
 /// memory (zram) are left out.
 fn disks() -> Result<Vec<Value>, String> {
     let output = Command::new("lsblk")
-        .args(["-J", "-b", "-o", "NAME,TYPE,SIZE,RO,MODEL,TRAN,MOUNTPOINTS"])
+        .args(["-J", "-b", "-o", "NAME,TYPE,SIZE,RO,MODEL,TRAN,MOUNTPOINTS,PTTYPE,START"])
         .output()
         .map_err(|e| e.to_string())?;
     let tree: Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
@@ -42,7 +42,24 @@ fn installable(tree: &Value) -> Vec<Value> {
     }
     // Older lsblk gives "1"/"0" and sizes as strings.
     let read_only = |d: &Value| d["ro"] == true || d["ro"] == "1";
-    let size = |d: &Value| d["size"].as_u64().or_else(|| d["size"].as_str()?.parse().ok()).unwrap_or(0);
+    let number = |v: &Value| v.as_u64().or_else(|| v.as_str()?.parse().ok()).unwrap_or(0);
+    let size = |d: &Value| number(&d["size"]);
+    // Room next to the partitions there are; none without a partition table.
+    let free = |d: &Value| {
+        let sectors = size(d) / 512;
+        let last = match d["pttype"].as_str() {
+            Some("gpt") => sectors.saturating_sub(34),
+            Some("dos") => sectors.saturating_sub(1),
+            _ => return 0,
+        };
+        let parts: Vec<(u64, u64)> = d["children"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| (number(&p["start"]), size(p) / 512))
+            .collect();
+        crate::free_space::largest(&parts, crate::free_space::ALIGN, last).map_or(0, |(_, n)| n * 512)
+    };
     tree["blockdevices"]
         .as_array()
         .into_iter()
@@ -60,14 +77,15 @@ fn installable(tree: &Value) -> Vec<Value> {
             json!({
                 "name": d["name"],
                 "model": d["model"].as_str().unwrap_or("").trim(),
-                "size": d["size"],
+                "size": size(d),
+                "free": free(d),
                 "usb": d["tran"] == "usb",
             })
         })
         .collect()
 }
 
-/// `{"live", "disks": [{"name", "model", "size", "usb"}], "status"}`
+/// `{"live", "disks": [{"name", "model", "size", "free", "usb"}], "status"}`
 pub fn info() -> Result<Value, String> {
     let disks = if is_live() { disks()? } else { vec![] };
     Ok(json!({ "live": is_live(), "disks": disks, "status": status() }))
@@ -93,6 +111,8 @@ pub fn start(msg: &Value) -> Result<Value, String> {
         "fullname": msg["fullname"],
         "password": msg["password"],
         "hostname": msg["hostname"],
+        "free_space": msg["free_space"] == true,
+        "encrypt": msg["encrypt"] == true,
         "groups": groups,
     });
     // The password is passed in a file only we (and root) can read.
@@ -156,10 +176,18 @@ mod tests {
             {"name": "sdc", "type": "disk", "size": "32000000000", "ro": "1", "mountpoints": [null]},
             {"name": "sdd", "type": "disk", "size": 32000000000u64, "ro": false, "tran": "usb", "mountpoints": [null],
              "children": [{"name": "sdd1", "type": "part", "mountpoints": ["/media/usb"]}]},
-            {"name": "vda", "type": "disk", "size": 21474836480u64, "ro": false, "model": " QEMU ", "mountpoints": [null]}
+            {"name": "vda", "type": "disk", "size": 21474836480u64, "ro": false, "model": " QEMU ", "mountpoints": [null]},
+            {"name": "vdb", "type": "disk", "size": 21474836480u64, "ro": false, "pttype": "gpt", "mountpoints": [null],
+             "children": [{"name": "vdb1", "type": "part", "start": 2048, "size": 536870912u64, "mountpoints": [null]},
+                          {"name": "vdb2", "type": "part", "start": 1050624, "size": 10737418240u64, "mountpoints": [null]}]}
         ]});
-        let names: Vec<_> = installable(&tree).iter().map(|d| d["name"].clone()).collect();
-        assert_eq!(names, vec![json!("vda")]);
-        assert_eq!(installable(&tree)[0]["model"], "QEMU");
+        let disks = installable(&tree);
+        let names: Vec<_> = disks.iter().map(|d| d["name"].clone()).collect();
+        assert_eq!(names, vec![json!("vda"), json!("vdb")]);
+        assert_eq!(disks[0]["model"], "QEMU");
+        // No partition table: no room next to anything.
+        assert_eq!(disks[0]["free"], 0);
+        // 20 GiB minus 0.5 GiB and 10 GiB, less the 1 MiB at each end.
+        assert_eq!(disks[1]["free"], 21474836480u64 - 536870912 - 10737418240 - 2 * 1048576);
     }
 }

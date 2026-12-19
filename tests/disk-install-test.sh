@@ -1,17 +1,24 @@
 #!/bin/sh
-# Installs the ISO to an empty virtual disk the way the install page does
+# Installs the ISO to a virtual disk the way the install page does
 # (karakulakd --install, started by the kernel option karakulak.install-test),
 # then boots the disk alone and takes a screenshot. Fails if the installer
 # fails or the installed system shows no user interface.
 #
-# Usage: tests/disk-install-test.sh karakulak.iso [output-dir] [bios|uefi]
-# Needs: qemu-system-x86_64, qemu-img, xorriso, socat, python3; for UEFI the
+#   whole    the whole, empty disk
+#   free     the free space next to an EFI partition and another system's,
+#            which must come out unchanged
+#   encrypt  the whole disk, encrypted; the password is typed while starting
+#
+# Usage: tests/disk-install-test.sh karakulak.iso [output-dir] [bios|uefi] [whole|free|encrypt]
+# Needs: qemu-system-x86_64, xorriso, socat, python3, sfdisk, mkfs.fat; for UEFI the
 # OVMF firmware (OVMF_CODE and OVMF_VARS set its files, Ubuntu's by default)
 set -e
 
 iso=$(realpath "$1")
 out=$(realpath "${2:-boot-test}")
 firmware="${3:-bios}"
+variant="${4:-whole}"
+name="$firmware-$variant"
 mkdir -p "$out"
 work=$(mktemp -d)
 
@@ -26,7 +33,22 @@ fi
 
 xorriso -osirrox on -indev "$iso" -extract /live/vmlinuz "$work/vmlinuz" -extract /live/initrd.img "$work/initrd.img" \
 	>/dev/null 2>&1
-qemu-img create -q -f qcow2 "$work/disk.qcow2" 20G
+# Raw, so the free test can lay out "another system" with sfdisk beforehand.
+truncate -s 30G "$work/disk.img"
+option=karakulak.install-test
+if [ "$variant" = free ]; then
+	option=karakulak.install-test=free
+	# An EFI partition and 12 GiB of someone else's data (a known pattern).
+	printf 'label: gpt\nstart=2048, size=1048576, type=U\nstart=1050624, size=25165824, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\n' |
+		sfdisk -q "$work/disk.img"
+	mkfs.fat -F 32 -C "$work/efi.img" 524288 >/dev/null
+	dd if="$work/efi.img" of="$work/disk.img" bs=512 seek=2048 conv=notrunc status=none
+	python3 -c "import sys; sys.stdout.buffer.write(bytes(range(256)) * 4096 * 16)" >"$work/pattern"
+	dd if="$work/pattern" of="$work/disk.img" bs=512 seek=1050624 conv=notrunc status=none
+	sfdisk -d "$work/disk.img" | grep '^/' >"$work/before.txt"
+elif [ "$variant" = encrypt ]; then
+	option=karakulak.install-test=encrypt
+fi
 
 kvm=""
 [ -w /dev/kvm ] && kvm="-enable-kvm -cpu host"
@@ -40,16 +62,16 @@ trap stop EXIT
 # shellcheck disable=SC2086 # $kvm and $uefi hold several arguments
 qemu-system-x86_64 $kvm $uefi -m 4G -smp 2 \
 	-kernel "$work/vmlinuz" -initrd "$work/initrd.img" \
-	-append "boot=live components username=karakulak hostname=karakulak console=ttyS0 systemd.journald.forward_to_console=1 karakulak.install-test" \
+	-append "boot=live components username=karakulak hostname=karakulak console=ttyS0 systemd.journald.forward_to_console=1 $option" \
 	-cdrom "$iso" \
-	-drive file="$work/disk.qcow2",if=virtio \
+	-drive file="$work/disk.img",format=raw,if=virtio \
 	-device virtio-vga -display none \
 	-nic user,model=virtio-net-pci \
-	-serial file:"$out/install-$firmware-console.log" \
+	-serial file:"$out/install-$name-console.log" \
 	-daemonize -pidfile "$work/qemu.pid"
 
-log="$out/install-$firmware-console.log"
-echo "Installing ($firmware)..."
+log="$out/install-$name-console.log"
+echo "Installing ($firmware, $variant)..."
 deadline=$(($(date +%s) + 1200))
 until grep -a -q "Karakulak is installed" "$log"; do
 	if grep -a -q "karakulak-install.*failed" "$log" ||
@@ -64,18 +86,58 @@ echo "Installed"
 kill "$(cat "$work/qemu.pid")"
 sleep 3
 
+if [ "$variant" = free ]; then
+	sfdisk -d "$work/disk.img" | grep '^/' >"$work/after.txt"
+	if [ "$(grep -cxF -f "$work/before.txt" "$work/after.txt")" != 2 ]; then
+		echo "The other partitions changed:"
+		cat "$work/before.txt" "$work/after.txt"
+		exit 1
+	fi
+	if ! dd if="$work/disk.img" bs=512 skip=1050624 count=$(($(stat -c %s "$work/pattern") / 512)) status=none |
+		cmp -s - "$work/pattern"; then
+		echo "The other system's data changed"
+		exit 1
+	fi
+	echo "The other partitions are unchanged"
+fi
+
 # The installed system alone: no ISO, booting from the disk with GRUB.
 # shellcheck disable=SC2086
+# The network traffic is kept: the first packet comes from the installed
+# system's NetworkManager, after the encrypted disk is open.
 qemu-system-x86_64 $kvm $uefi -m 4G -smp 2 \
-	-drive file="$work/disk.qcow2",if=virtio \
+	-drive file="$work/disk.img",format=raw,if=virtio \
 	-device virtio-vga -display none \
-	-nic user,model=virtio-net-pci \
+	-netdev user,id=net -device virtio-net-pci,netdev=net \
+	-object filter-dump,id=dump,netdev=net,file="$work/net.pcap" \
 	-monitor unix:"$work/monitor.sock",server,nowait \
 	-daemonize -pidfile "$work/qemu.pid"
+
+monitor() {
+	echo "$1" | socat - UNIX-CONNECT:"$work/monitor.sock" >/dev/null
+}
+
+if [ "$variant" = encrypt ]; then
+	# Typed a few times, in case the prompt was not up yet (a wrong try is
+	# asked again).
+	for wait in 40 30 30; do
+		sleep "$wait"
+		[ "$(stat -c %s "$work/net.pcap" 2>/dev/null || echo 0)" -gt 24 ] && break
+		echo "Typing the disk password"
+		for key in d e n e m e ret; do
+			monitor "sendkey $key"
+		done
+	done
+fi
 
 # The installed system shows the lock screen (a Firefox page) at start.
 echo "Waiting for the installed system to start..."
 sleep 150
-echo "screendump $work/installed.ppm" | socat - UNIX-CONNECT:"$work/monitor.sock" >/dev/null
+monitor "screendump $work/installed.ppm"
 sleep 2
-python3 "$(dirname "$0")/check_screen.py" "$work/installed.ppm" "$out/installed-$firmware.png"
+python3 "$(dirname "$0")/check_screen.py" "$work/installed.ppm" "$out/installed-$name.png"
+# A 24-byte pcap is only its header: the system never got as far as the network.
+if [ "$(stat -c %s "$work/net.pcap")" -le 24 ]; then
+	echo "The installed system did not start (no network traffic)"
+	exit 1
+fi

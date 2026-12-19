@@ -7,6 +7,7 @@ mod backup;
 mod bluetooth;
 mod brightness;
 mod files;
+mod free_space;
 mod install;
 mod power_profile;
 mod terminal;

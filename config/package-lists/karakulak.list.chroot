@@ -62,6 +62,12 @@ grub-pc-bin
 grub-efi-amd64-bin
 grub-efi-amd64-signed
 shim-signed
+# Encrypted installs (the password is asked while starting, in the chosen
+# keyboard layout) and other systems in the boot menu
+cryptsetup
+cryptsetup-initramfs
+console-setup
+os-prober
 
 # Firmware: Wi-Fi and sound on most laptops need these
 firmware-linux-free
