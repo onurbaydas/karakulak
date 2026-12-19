@@ -4,13 +4,16 @@ What changed in each version, for people using Karakulak. The roadmap with
 what is still to come is in [ROADMAP.en.md](ROADMAP.en.md) (in Turkish:
 [ROADMAP.md](ROADMAP.md)).
 
+## Unreleased
+
+- Files lists only drives that hold a filesystem: an empty floppy drive
+  (every QEMU virtual machine has one) showed up as "USB stick, 0 GB".
+
 ## 1.0.1: The new pages, signed
 
 - 1.0.0 carried the old signed extensions by mistake (Mozilla had refused
   the uploads), and its Files page showed an error. 1.0.1 has the new
   panel, welcome and lock pages from 1.0.0's list.
-- Files no longer lists a boot stick's EFI partition (on the live system it
-  showed up as "USB stick, 0 GB").
 - The install page reads the smallest disk size from the installer, so the
   two can no longer disagree.
 - The README's build steps now give the same ISO as GitHub Actions.
