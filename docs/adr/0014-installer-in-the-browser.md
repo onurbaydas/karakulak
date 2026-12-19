@@ -46,7 +46,8 @@ Boot; `grub2-common` keeps `update-grub` running on kernel updates.
 - Installation happens in the browser, and is tested on every build.
 - Only whole-disk installs: no dual boot, no encryption, no manual
   partitions. Those need a partition editor page; until then
-  debian-installer stays in the boot menu.
+  debian-installer stays in the boot menu. (Free space and encryption came
+  in ADR 0015, and debian-installer left.)
 - GRUB's own packages (`grub-pc`, `grub-efi-amd64`) are not installed, so
   GRUB itself is not reinstalled to the disk when it is updated; its
   modules and configuration are.

@@ -5,6 +5,19 @@ what is still to come is in [ROADMAP.md](ROADMAP.md) (Turkish).
 
 ## Unreleased
 
+- Install next to other systems: the install page can use a disk's free
+  space and leaves its partitions alone; the boot menu then lists the other
+  systems too.
+- Encrypted disk: one tick on the install page; the password is asked while
+  the computer starts.
+- Debian's text installer is gone from the boot menu; installing happens
+  only in the browser.
+- The install page no longer lists floppy drives or disks you cannot write
+  to, asks you to plug in the charger when the laptop runs on battery, and
+  says where the full log is when installing fails.
+- The panel shows Karakulak's error messages in Turkish too.
+- Security fixes in libraries karakulakd and the extensions use (serde_json,
+  url).
 - Closing the last tab no longer leaves an empty screen: Firefox (and the
   panel with it) opens again.
 - No Wi-Fi section, and no "no Wi-Fi device" error, on computers without Wi-Fi.

@@ -176,18 +176,20 @@ tuşlar, touchpad ve pil uyarısı çalışıyor.
 - [x] Dil, klavye, saat dilimi ve Wi-Fi ağları canlı sistemden aynen geçer
 - [x] BIOS ve UEFI, Secure Boot dahil
 - [x] Her derlemede sanal diske otomatik kurulum ve kurulan sistemin açılış testi
-- [ ] Sadece bütün diske kurulum; yanına kurmak ve şifreli disk sonra. O zamana
-  kadar Debian'ın kurulum ekranı da açılış menüsünde kalıyor.
+- [x] Yanına kurulum ve şifreli disk (v1.0'da, ADR 0015)
 
 ## v0.9.7 — Sürüm adayı
 
 - [x] Firefox sistemin dilinde açılıyor (varsayılan Türkçe)
 - [x] Otomatik kurulum testi hem BIOS hem UEFI ile
 - [x] Açılış testinin sayfa ekran görüntüleri gerçekten sayfaları gösteriyor
-- [ ] İlk yayın (v0.9.7): imzalı panel, kurulum sayfası, GitHub'da ISO
+- [x] İlk yayın (v0.9.7): imzalı panel, kurulum sayfası, GitHub'da ISO
 
 ## v1.0 — İlk sürüm
 
-- [ ] Kurulum da tarayıcının içinde (Debian'ın kurulum ekranı kalkar)
+- [x] Kurulum tamamen tarayıcının içinde: diğer sistemlerin yanına (diskteki
+  boş alana) ve şifreli disk; Debian'ın kurulum ekranı açılış menüsünden
+  kalktı (ADR 0015)
+- [x] Güvenlik: bağımlılıklardaki bilinen açıklar kapatıldı (serde_json, url)
 - [ ] Gerçek donanımda test
 - [ ] İlk resmi sürüm ve duyuru

@@ -1,6 +1,6 @@
 # 0006. Installable system, live mode as a bonus
 
-- Status: accepted
+- Status: accepted; installing through debian-installer superseded by 0014 and 0015
 - Date: 2026-10-29
 
 ## Context

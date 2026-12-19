@@ -6,8 +6,7 @@ lb config noauto \
 	--archive-areas "main contrib non-free non-free-firmware" \
 	--debootstrap-options "--include=ca-certificates" \
 	--apt-recommends false \
-	--debian-installer live \
-	--debian-installer-gui false \
+	--debian-installer none \
 	--iso-application "Karakulak" \
 	--iso-volume "KARAKULAK" \
 	--bootappend-live "boot=live components quiet splash username=karakulak hostname=karakulak locales=tr_TR.UTF-8 keyboard-layouts=tr" \
