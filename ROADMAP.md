@@ -193,3 +193,86 @@ tuşlar, touchpad ve pil uyarısı çalışıyor.
 - [x] Güvenlik: bağımlılıklardaki bilinen açıklar kapatıldı (serde_json, url)
 - [ ] Gerçek donanımda test
 - [ ] İlk resmi sürüm ve duyuru
+
+## v1.0 — Kalite: 50 madde
+
+Amaç: her sayfa güzel görünsün, ilk denemede anlaşılsın, klavyeyle de
+kullanılsın.
+
+**Ortak tasarım**
+
+- [ ] 1. Ortak stil dosyası (`theme.css`): renkler, yazı, boşluklar, düğmeler,
+  alanlar, kartlar; bütün sayfalar aynı dili konuşur
+- [ ] 2. Simge seti (tek SVG dosyası); sayfalarda emoji yerine simgeler
+- [ ] 3. Klavye odağı her düğmede görünür; düğmeler dokunmaya yetecek büyüklükte
+- [ ] 4. Bildirim kutusu: hatalar ve "Kaydedildi" gibi mesajlar köşede çıkar,
+  kendiliğinden kaybolur
+- [ ] 5. Boş ve yükleniyor görünümleri (boş klasör, cihaz yok...)
+- [ ] 6. Sayfa dili doğru, Firefox'un "Bu sayfayı çevir?" kutusu çıkmaz (#5, #6)
+- [ ] 7. Her sayfanın sekmede kendi simgesi ve başlığı
+- [ ] 8. Yumuşak geçişler; "hareketi azalt" seçiliyse hiç hareket yok
+
+**Panel**
+
+- [ ] 9. Hızlı ayar kutucukları: Wi-Fi, Bluetooth, Rahatsız etme, Gece ışığı
+- [ ] 10. Uygulamalar simgeli ızgarada: Dosyalar, Terminal, Görevler, Ayarlar
+- [ ] 11. Güç düğmeleri simgeli ve onaylı; onay metni İngilizcede de doğru
+- [ ] 12. Pil simgesi, yüzde ve kalan süre
+- [ ] 13. Parlaklıkta monitör modeli yerine "Ekran", "Ekran 2"
+- [ ] 14. Wi-Fi: sinyal ve kilit simgeleri, bağlı ağ en üstte, ağı unutma
+- [ ] 15. Rahatsız etme: bildirimler susar
+- [ ] 16. Ses: sessizdeyken kaydırıcı soluk, çıkış cihazı seçimi sade
+- [ ] 17. Takvim: tarihe tıklayınca ay görünümü
+
+**Yeni sekme ve ilk açılış**
+
+- [ ] 18. Yeni sekmede sık girilen siteler, simgeleriyle
+- [ ] 19. Yeni sekmede selam ("Günaydın") ve Dosyalar/Ayarlar kısayolları
+- [ ] 20. Hoş geldin sayfası adım adım: dil, Wi-Fi, gizlilik, bitti
+- [ ] 21. Gizlilik seviyeleri kart olarak, neyin değiştiği açıkça yazılı
+
+**Dosyalar**
+
+- [ ] 22. Kenar çubuğu simgeli ve sayfanın dilinde (İngilizcede "Ev" değil "Home"),
+  Çöp de orada
+- [ ] 23. Tıklanabilir yol çubuğu
+- [ ] 24. Izgara görünümü (resimler küçük resimle) ve liste görünümü
+- [ ] 25. Sağ tık menüsü
+- [ ] 26. Klavye: Enter, Backspace, Delete, F2, Ctrl+C/X/V/A, oklar
+- [ ] 27. Sürükle-bırak ile klasöre taşıma
+- [ ] 28. Çöp: geri yükle, çöpü boşalt
+- [ ] 29. Dosya türüne göre simge; ad, boyut ve tarihe göre sıralama
+- [ ] 30. Tarayıcının açılır kutuları yerine sayfa içinde ad yazma
+- [ ] 31. USB belleğin adı sayfanın dilinde, boyutu doğru
+
+**Görevler ve terminal**
+
+- [ ] 32. Firefox tek satır, program adları kesilmez (#8, #9)
+- [ ] 33. Sıralama ve arama
+- [ ] 34. "Zorla kapat" onay ister
+- [ ] 35. Terminalde yazı boyutu Ctrl+artı/eksi, hatırlanır
+- [ ] 36. Terminal renkleri Karakulak'la uyumlu, açık ve koyu
+
+**Ayarlar**
+
+- [ ] 37. Bölümler solda bir menüde; ayar arama kutusu
+- [ ] 38. Hakkında: sürüm, işlemci, bellek, disk, güncelleme durumu
+- [ ] 39. Şifre değiştirme (şifreli diskte disk şifresi de değişir)
+- [ ] 40. Sade dil: "dim in software" gibi teknik yazılar anlaşılır hale
+- [ ] 41. Fare ve touchpad: hız, doğal kaydırma, dokunarak tıklama
+- [ ] 42. Saat: 24 saat ya da 12 saat
+- [ ] 43. Görünüm: açık, koyu ya da sisteme göre; vurgu rengi seçimi
+
+**Kilit ve kurulum**
+
+- [ ] 44. Kilit ekranı: Caps Lock uyarısı, yanlış şifrede sallanma, pil durumu
+- [ ] 45. Kurulum adım adım: Nereye → Disk → Sen → Özet
+- [ ] 46. Şifre göster/gizle ve şifre gücü (#11)
+- [ ] 47. Kurulum bitince özet ve yeniden başlatma
+
+**Dağıtım ve bakım**
+
+- [ ] 48. Hazır sanal makine imajları: OVA (VirtualBox, VMware) ve qcow2
+  (Proxmox, QEMU); ilk açılışta kendi şifreni seçersin
+- [ ] 49. `karakulakd --version`, sorun raporunda kurulum kaydı (#14, #23)
+- [ ] 50. Yardım güncel, aranabilir, sistem gereksinimleriyle (#17)
