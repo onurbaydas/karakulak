@@ -114,11 +114,14 @@ fi
 # The installed system alone: no ISO, booting from the disk with GRUB.
 # shellcheck disable=SC2086
 # The network traffic is kept: the first packet comes from the installed
-# system's NetworkManager, after the encrypted disk is open.
+# system's NetworkManager, after the encrypted disk is open. The firmware
+# must not send any: OVMF has its own virtio-net driver and may try a
+# network boot (DHCP) before the disk's, so the card is an e1000 without
+# its boot ROM, which only Linux can drive.
 qemu-system-x86_64 $kvm $uefi -m 4G -smp 2 \
 	-drive file="$work/disk.img",format=raw,if=virtio \
 	-device virtio-vga -display none \
-	-netdev user,id=net -device virtio-net-pci,netdev=net \
+	-netdev user,id=net -device e1000,netdev=net,romfile= \
 	-object filter-dump,id=dump,netdev=net,file="$work/net.pcap" \
 	-monitor unix:"$work/monitor.sock",server,nowait \
 	-daemonize -pidfile "$work/qemu.pid"
