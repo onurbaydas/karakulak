@@ -21,7 +21,7 @@ eklentisidir.
 
 ## Durum
 
-Sürüm 1.0.0: günlük kullanım için gereken her şey var. Açılıyor, diske
+Sürüm 1.0.1: günlük kullanım için gereken her şey var. Açılıyor, diske
 kuruluyor (BIOS ve UEFI) ve kendini güncelliyor. Her derleme sanal makinede
 test ediliyor. Her sürümde neyin değiştiği [CHANGELOG.md](CHANGELOG.md)
 dosyasında.

@@ -4,8 +4,13 @@ What changed in each version, for people using Karakulak. The roadmap with
 what is still to come is in [ROADMAP.en.md](ROADMAP.en.md) (in Turkish:
 [ROADMAP.md](ROADMAP.md)).
 
-## Unreleased
+## 1.0.1: The new pages, signed
 
+- 1.0.0 carried the old signed extensions by mistake (Mozilla had refused
+  the uploads), and its Files page showed an error. 1.0.1 has the new
+  panel, welcome and lock pages from 1.0.0's list.
+- Files no longer lists a boot stick's EFI partition (on the live system it
+  showed up as "USB stick, 0 GB").
 - The install page reads the smallest disk size from the installer, so the
   two can no longer disagree.
 - The README's build steps now give the same ISO as GitHub Actions.
@@ -13,6 +18,8 @@ what is still to come is in [ROADMAP.en.md](ROADMAP.en.md) (in Turkish:
 - Tests: the boot test takes each page's screenshot when the page is shown;
   the install test waits for the installed system instead of a fixed time;
   shell scripts are checked with shellcheck; Rust builds are cached.
+- Tests: the encrypted install test really types the disk password again
+  (the firmware's network traffic had made it skip that step).
 
 ## 1.0.0: First release
 

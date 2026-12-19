@@ -10,6 +10,7 @@ const UDISKS: &str = "org.freedesktop.UDisks2";
 const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
+const PARTITION: &str = "org.freedesktop.UDisks2.Partition";
 
 type Objects = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedVariant>>>;
 
@@ -49,6 +50,12 @@ pub fn list() -> Result<Value, String> {
         if prop::<bool>(block, "HintIgnore").unwrap_or(false) {
             continue;
         }
+        // A boot stick's EFI partition (the live system's own, too) holds
+        // nothing for people.
+        let kind = interfaces.get(PARTITION).and_then(|p| prop::<String>(p, "Type")).unwrap_or_default();
+        if is_efi(&kind) {
+            continue;
+        }
         let drive = prop::<OwnedObjectPath>(block, "Drive").and_then(|d| objects.get(&d)?.get(DRIVE));
         let removable = drive.is_some_and(|d| {
             prop::<bool>(d, "Removable").unwrap_or(false) || prop::<String>(d, "ConnectionBus").as_deref() == Some("usb")
@@ -67,6 +74,11 @@ pub fn list() -> Result<Value, String> {
         }));
     }
     Ok(Value::Array(disks))
+}
+
+/// The EFI system partition's type, on GPT and on MBR disks.
+fn is_efi(kind: &str) -> bool {
+    kind.eq_ignore_ascii_case("c12a7328-f81f-11d2-ba4b-00a0c93ec93b") || kind == "0xef"
 }
 
 fn checked(id: &str) -> Result<&str, String> {

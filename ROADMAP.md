@@ -199,6 +199,7 @@ tuşlar, touchpad ve pil uyarısı çalışıyor.
 
 ## v1.0.1 — Bakım
 
+- [x] Yeni panel, hoş geldin ve kilit sayfaları imzalı (1.0.0 eski eklentilerle çıkmıştı)
 - [x] 10 GB alt sınırı tek yerde; kurulum sayfası onu karakulakd'den okur (#13)
 - [x] README'de derleme adımları CI ile aynı (#15)
 - [x] Yol haritasının İngilizcesi (#16)

@@ -215,6 +215,7 @@ on a laptop the keys, the touchpad and the battery warning work.
 
 ## v1.0.1 — Maintenance
 
+- [x] The new panel, welcome and lock pages, signed (1.0.0 shipped the old extensions)
 - [x] The 10 GB minimum in one place; the install page reads it from
   karakulakd (#13)
 - [x] The README's build steps match the CI (#15)
